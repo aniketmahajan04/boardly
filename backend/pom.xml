@@ -76,7 +76,7 @@
 		</dependency>
 
 		<!-- Flyway (Boot 4 requires the starter for auto-config) -->
-		<dependency>
+		<!-- <dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
@@ -84,7 +84,7 @@
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
 			<scope>runtime</scope>
-		</dependency>
+		</dependency> -->
 
 		<!-- Spring Modulith -->
 		<dependency>
