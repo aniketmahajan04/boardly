@@ -1,9 +1,9 @@
 import axios from "axios";
 
-export const TOKEN_KEY = import.meta.env.TOKEN_KEY;
+export const TOKEN_KEY = import.meta.env.TOKEN_KEY ?? "boardly-key";
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: import.meta.env.BACKEND_URL,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -23,7 +23,7 @@ api.interceptors.response.use(
 
     if (err.response.status === 401 && !isAuthCall) {
       localStorage.removeItem(TOKEN_KEY);
-      window.location.href = import.meta.env.LOGIN;
+      window.location.href = import.meta.env.LOGIN ?? "/login";
     }
 
     return Promise.reject(err);

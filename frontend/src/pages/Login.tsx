@@ -2,6 +2,11 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { authService } from "../services/auth";
 import { AuthLayout } from "../components/auth/auth-layout";
+import {
+  LoginFooter,
+  LoginForm,
+  type LoginValues,
+} from "../components/auth/login-form";
 
 export function getErrorMessage(err: unknown) {
   if (axios.isAxiosError(err)) {
@@ -18,7 +23,7 @@ export default function Login() {
   async function handleLogin(values: LoginValues) {
     try {
       await authService.login(values);
-      navigate("/workspaces");
+      navigate("/canvas");
     } catch (err) {
       throw new Error(getErrorMessage(err));
     }
