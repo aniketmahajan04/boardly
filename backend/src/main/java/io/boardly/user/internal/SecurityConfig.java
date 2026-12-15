@@ -31,9 +31,12 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/").permitAll().requestMatchers("/admin/**")
-                        .hasRole("ADMIN").anyRequest())
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/", "/api/auth/register", "/api/auth/login")
+                        .permitAll().requestMatchers("/admin/**")
+                        .hasRole("ADMIN").anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
     }
 
     @Bean
