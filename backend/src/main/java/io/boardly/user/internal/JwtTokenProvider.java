@@ -15,7 +15,7 @@ import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 
-public class JwtProvider {
+public class JwtTokenProvider {
 
     @Value("${app.jwt.secret}")
     private String jwtString;
@@ -52,7 +52,6 @@ public class JwtProvider {
         final String username = extractUsername(token);
         try {
             return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
-
         } catch (JwtException | IllegalArgumentException e) {
             System.out.println("Authentication denied invalid token: " + e.getMessage());
             return false;
