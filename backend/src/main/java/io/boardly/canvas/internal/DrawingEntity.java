@@ -52,6 +52,14 @@ public class DrawingEntity {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    protected DrawingEntity() {
+    }
+
+    public DrawingEntity(@NonNull String title, @NonNull UUID ownerId) {
+        this.title = title;
+        this.ownerId = ownerId;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
