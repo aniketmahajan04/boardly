@@ -48,7 +48,7 @@ public class CanvasService {
 
     @Transactional(readOnly = true)
     public List<DrawingSummary> listMine(UUID ownerId) {
-        return repo.findByOwnerIdOrderByUpdatedAtDesc().stream().map(this::toSummary).toList();
+        return repo.findByOwnerIdOrderByUpdatedAtDesc(ownerId).stream().map(this::toSummary).toList();
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +56,8 @@ public class CanvasService {
         DrawingEntity d = find(id);
         if (!d.isPublic() && !d.getOwnerId().equals(ownerId))
             throw forbidden();
-        return new DrawingDetails();
+        return new DrawingDetails(d.getId(), d.getTitle(), d.isPublic(),
+                d.getElements(), d.getAppState(), d.getUpdatedAt());
     }
 
     @Transactional

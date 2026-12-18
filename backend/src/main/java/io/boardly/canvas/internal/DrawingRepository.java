@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface DrawingRepository extends JpaRepository<DrawingEntity, UUID> {
 
-    List<DrawingEntity> findByOwnerIdOrderByUpdatedAtDesc();
+    List<DrawingEntity> findByOwnerIdOrderByUpdatedAtDesc(UUID ownerId);
 }

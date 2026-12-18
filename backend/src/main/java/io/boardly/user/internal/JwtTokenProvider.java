@@ -51,8 +51,8 @@ public class JwtTokenProvider {
     }
 
     public boolean validateToken(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
         try {
+            final String username = extractUsername(token);
             return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
         } catch (JwtException | IllegalArgumentException e) {
             System.out.println("Authentication denied invalid token: " + e.getMessage());
