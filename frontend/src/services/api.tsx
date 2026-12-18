@@ -1,9 +1,13 @@
 import axios from "axios";
 
-export const TOKEN_KEY = import.meta.env.TOKEN_KEY ?? "boardly-key";
+export const TOKEN_KEY = import.meta.env.VITE_TOKEN_KEY ?? "boardly-key";
+export const LOGIN_ROUTE = import.meta.env.VITE_LOGIN_ROUTE ?? "/api/auth/login";
+export const REGISTER_ROUTE =
+  import.meta.env.VITE_REGISTER_ROUTE ?? "/api/auth/register";
+const LOGIN_PAGE = import.meta.env.VITE_LOGIN ?? "/login";
 
 export const api = axios.create({
-  baseURL: import.meta.env.BACKEND_URL,
+  baseURL: import.meta.env.VITE_BACKEND_URL,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -17,13 +21,13 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
+    const url = err.config?.url ?? "";
     const isAuthCall =
-      err.config.url.startWith(import.meta.env.LOGIN_ROUTE) ||
-      err.config.url.startWith(import.meta.env.REGISTER_ROUTE);
+      url.startsWith(LOGIN_ROUTE) || url.startsWith(REGISTER_ROUTE);
 
-    if (err.response.status === 401 && !isAuthCall) {
+    if (err.response?.status === 401 && !isAuthCall) {
       localStorage.removeItem(TOKEN_KEY);
-      window.location.href = import.meta.env.LOGIN ?? "/login";
+      window.location.href = LOGIN_PAGE;
     }
 
     return Promise.reject(err);

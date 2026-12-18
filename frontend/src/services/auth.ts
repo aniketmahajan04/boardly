@@ -1,4 +1,4 @@
-import { api, TOKEN_KEY } from "./api";
+import { api, LOGIN_ROUTE, REGISTER_ROUTE, TOKEN_KEY } from "./api";
 
 type LoginPayload = { email: string; password: string };
 type RegisterPayload = { username: string; email: string; password: string };
@@ -18,20 +18,20 @@ function saveToken(data: AuthRespose) {
 
 export const authService = {
   async login(payload: LoginPayload) {
-    const { data } = await api.post(import.meta.env.LOGIN_ROUTE, payload);
+    const { data } = await api.post(LOGIN_ROUTE, payload);
     saveToken(data);
     return data;
   },
 
   async register(payload: RegisterPayload) {
-    const { data } = await api.post(import.meta.env.REGISTER_ROUTE, payload);
+    const { data } = await api.post(REGISTER_ROUTE, payload);
 
     return data;
   },
 
   logout() {
     localStorage.removeItem(TOKEN_KEY);
-    window.location.href = import.meta.env.LOGIN;
+    window.location.href = import.meta.env.VITE_LOGIN ?? "/login";
   },
 
   isAuthenticated() {

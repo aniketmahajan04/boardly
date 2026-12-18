@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { Logo } from "./components/auth/auth-layout";
 import { ModeToggle } from "./components/mode-toggle";
 import { Button } from "./components/ui/button";
+import CanvasPage from "./pages/CanvasPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
@@ -27,7 +28,7 @@ function Home() {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Button size="lg" className="h-11 px-8 text-base font-semibold">
-              <Link to="/register">Register</Link>
+              <Link to="/canvas">Open canvas</Link>
             </Button>
             <Button
               size="lg"
@@ -49,6 +50,7 @@ export default function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/canvas" element={<CanvasPage />} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
