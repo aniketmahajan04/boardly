@@ -70,6 +70,7 @@ export function Canvas({
   const colorResolverRef = useRef(createColorResolver(null));
   const themeColorsRef = useRef(readThemeCanvasColors(colorResolverRef.current));
   const rafRef = useRef<number | null>(null);
+  const paintFrameRef = useRef<() => void>(() => undefined);
   const needsRedrawRef = useRef(true);
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 });
   const localHistoryRef = useRef<{
@@ -272,6 +273,12 @@ export function Canvas({
     });
   }, [elements, selectedId, viewport]);
 
+  // Keep the animation loop stable while always painting the latest scene.
+  useEffect(() => {
+    paintFrameRef.current = paintFrame;
+    requestRedraw();
+  }, [paintFrame, requestRedraw]);
+
   // Retina-aware canvas sizing + continuous dirty-flag RAF loop.
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -288,8 +295,12 @@ export function Canvas({
       const height = Math.max(1, Math.floor(rect.height));
 
       sizeRef.current = { width, height, dpr };
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
+      const pixelWidth = Math.floor(width * dpr);
+      const pixelHeight = Math.floor(height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       roughRef.current = rough.canvas(canvas);
@@ -304,7 +315,7 @@ export function Canvas({
     const loop = () => {
       if (needsRedrawRef.current) {
         needsRedrawRef.current = false;
-        paintFrame();
+        paintFrameRef.current();
       }
       rafRef.current = window.requestAnimationFrame(loop);
     };
@@ -316,7 +327,7 @@ export function Canvas({
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [paintFrame]);
+  }, []);
 
   // Invalidate resolved colors immediately when light/dark theme tokens change.
   useEffect(() => {

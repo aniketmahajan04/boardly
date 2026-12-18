@@ -67,8 +67,10 @@ public class CanvasService {
             throw forbidden();
         if (req.title() != null && !req.title().isBlank())
             d.rename(req.title());
-        if (req.isPublic())
+        if (req.isPublic() != null)
             d.makePublic(req.isPublic());
+        if (req.elements() != null)
+            d.replaceElements(req.elements());
 
         return toSummary(d);
     }

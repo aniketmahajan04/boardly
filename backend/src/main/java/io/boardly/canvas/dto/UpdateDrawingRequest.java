@@ -1,4 +1,8 @@
 package io.boardly.canvas.dto;
 
-public record UpdateDrawingRequest(String title, boolean isPublic) {
+import java.util.List;
+
+import io.boardly.canvas.internal.ElementDto;
+
+public record UpdateDrawingRequest(String title, Boolean isPublic, List<ElementDto> elements) {
 }
