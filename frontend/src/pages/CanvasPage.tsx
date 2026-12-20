@@ -103,7 +103,9 @@ function LoadedCanvas({
     const jwt = localStorage.getItem(TOKEN_KEY);
     if (!jwt) return;
     const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
-    const wsUrl = `${backendUrl.replace(/^http/, "ws").replace(/\/$/, "")}/ws`;
+    // SockJS requires an HTTP(S) endpoint URL and negotiates the WebSocket
+    // transport itself. Passing ws(s) here fails before the STOMP connection.
+    const wsUrl = `${backendUrl.replace(/\/$/, "")}/ws`;
     const client = createCollaborationClient({
       url: wsUrl,
       roomId: drawingId,

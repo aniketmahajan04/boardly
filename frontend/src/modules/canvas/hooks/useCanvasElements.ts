@@ -43,7 +43,8 @@ function upsertElement(
 
   const current = list[idx];
   const accepted = requireHigherVersion
-    ? next.version > current.version
+    ? next.version > current.version ||
+      (next.version === current.version && next.updatedAt > current.updatedAt)
     : next.version >= current.version;
 
   if (!accepted) {
