@@ -8,6 +8,9 @@ const LOGIN_PAGE = import.meta.env.VITE_LOGIN ?? "/login";
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_BACKEND_URL,
+  // Fail clearly when the backend is unavailable instead of leaving pages in
+  // their loading state indefinitely (Axios has no timeout by default).
+  timeout: 10_000,
   headers: { "Content-Type": "application/json" },
 });
 

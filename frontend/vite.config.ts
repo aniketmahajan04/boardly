@@ -5,6 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
+  // sockjs-client has a CommonJS fallback that reads `global`; browsers expose
+  // the same global object as `globalThis` instead.
+  define: {
+    global: "globalThis",
+  },
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: "serve",
