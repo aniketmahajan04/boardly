@@ -213,7 +213,7 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
           eraserHoverIdRef.current = nextHoverId;
           requestRedraw();
         }
-        onCursorChange(hit ? "pointer" : "crosshair");
+        onCursorChange('url("/cursors/eraser.svg") 4 20, crosshair');
       } else {
         onCursorChange(curTool === "select" ? "default" : "crosshair");
       }
@@ -409,7 +409,11 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
         spacePressedRef.current = false;
         if (modeRef.current.kind === "idle") {
           onCursorChange(
-            latestRef.current.tool === "select" ? "default" : "crosshair",
+            latestRef.current.tool === "select"
+              ? "default"
+              : latestRef.current.tool === "eraser"
+                ? 'url("/cursors/eraser.svg") 4 20, crosshair'
+                : "crosshair",
           );
         }
       }

@@ -2,7 +2,13 @@ package io.boardly.canvas;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +23,16 @@ import io.boardly.canvas.internal.ElementDto;
 
 @Service
 public class CanvasService {
+
+    private final java.util.concurrent.ScheduledExecutorService saveScheduler =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread thread = new Thread(r, "canvas-debounced-save");
+                thread.setDaemon(true);
+                return thread;
+            });
+    private final ConcurrentHashMap<UUID, ScheduledFuture<?>> pendingSaves = new ConcurrentHashMap<>();
+    @Autowired
+    private ApplicationContext applicationContext;
 
     private final DrawingRepository repo;
 
@@ -33,6 +49,23 @@ public class CanvasService {
     public void saveElements(UUID drawingId, List<ElementDto> elements) {
         DrawingEntity drawingEntity = repo.findById(drawingId).orElseThrow();
         drawingEntity.replaceElements(elements);
+    }
+
+    /** Debounces collaborative full-scene persistence through the existing save path. */
+    public void scheduleSave(UUID drawingId, List<ElementDto> elements) {
+        List<ElementDto> snapshot = List.copyOf(elements);
+        pendingSaves.compute(drawingId, (id, prior) -> {
+            if (prior != null) prior.cancel(false);
+            ScheduledFuture<?>[] scheduled = new ScheduledFuture<?>[1];
+            scheduled[0] = saveScheduler.schedule(() -> {
+                try {
+                    applicationContext.getBean(CanvasService.class).saveElements(id, snapshot);
+                } finally {
+                    pendingSaves.remove(id, scheduled[0]);
+                }
+            }, 2, TimeUnit.SECONDS);
+            return scheduled[0];
+        });
     }
 
     @Transactional(readOnly = true)

@@ -10,7 +10,7 @@ import rough from "roughjs";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { PropertiesPanel } from "./PropertiesPanel";
-import { TOOL_CURSOR_CLASS, Toolbar } from "./Toolbar";
+import { Toolbar } from "./Toolbar";
 import { ZoomControls } from "./ZoomControls";
 import {
   clampZoom,
@@ -31,7 +31,6 @@ import type {
   ToolType,
   Viewport,
 } from "./types";
-import { cn } from "cn";
 
 const ZOOM_STEP = 1.15;
 const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
@@ -93,6 +92,21 @@ export function Canvas({
   const requestRedraw = useCallback(() => {
     needsRedrawRef.current = true;
   }, []);
+  // The canvas uses an inline cursor for hover feedback, which overrides the
+  // toolbar's CSS cursor class. Update it on tool switches as well as pointer
+  // movement so the cursor changes immediately when a tool is selected.
+  useEffect(() => {
+    if (readOnly) {
+      setCursor("default");
+    } else if (tool === "eraser") {
+      setCursor('url("/cursors/eraser.png") 4 20, crosshair');
+    } else {
+      setCursor(tool === "select" ? "default" : "crosshair");
+    }
+    eraserHoverIdRef.current = null;
+    requestRedraw();
+  }, [readOnly, requestRedraw, tool]);
+
 
   const syncLocalHistoryFlags = useCallback(() => {
     if (usesExternalHistory) return;
@@ -492,11 +506,12 @@ export function Canvas({
     <TooltipProvider delay={250}>
       <div
         ref={containerRef}
-        // className="relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none"
-        className={cn(
-          "relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none",
-          readOnly ? "cursor-default" : TOOL_CURSOR_CLASS[tool],
-        )}>
+        className="relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none"
+      // className={cn(
+      //   "relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none",
+      //   readOnly ? "cursor-default" : TOOL_CURSOR_CLASS[tool],
+      // )}
+      >
         <canvas
           ref={canvasRef}
           aria-label="Whiteboard canvas"

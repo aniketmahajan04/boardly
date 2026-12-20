@@ -131,6 +131,6 @@
 
 @utility cursor-eraser {
   cursor:
-    url("/cursors/eraser.png") 4 20,
+    url("/cursors/eraser.svg") 4 20,
     crosshair;
 }
