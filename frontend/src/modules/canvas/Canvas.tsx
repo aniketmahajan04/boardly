@@ -10,7 +10,7 @@ import rough from "roughjs";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { PropertiesPanel } from "./PropertiesPanel";
-import { Toolbar } from "./Toolbar";
+import { TOOL_CURSOR_CLASS, Toolbar } from "./Toolbar";
 import { ZoomControls } from "./ZoomControls";
 import {
   clampZoom,
@@ -31,6 +31,7 @@ import type {
   ToolType,
   Viewport,
 } from "./types";
+import { cn } from "cn";
 
 const ZOOM_STEP = 1.15;
 const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
@@ -133,16 +134,16 @@ export function Canvas({
     const restored: ElementDto =
       entry.undoTo === null
         ? {
-            ...(current ?? entry.redoTo),
-            deleted: true,
-            version: nextVersion,
-            updatedAt: Date.now(),
-          }
+          ...(current ?? entry.redoTo),
+          deleted: true,
+          version: nextVersion,
+          updatedAt: Date.now(),
+        }
         : {
-            ...entry.undoTo,
-            version: nextVersion,
-            updatedAt: Date.now(),
-          };
+          ...entry.undoTo,
+          version: nextVersion,
+          updatedAt: Date.now(),
+        };
 
     pendingCommitsRef.current.set(restored.id, restored);
     localHistoryRef.current.redo.push(entry);
@@ -392,12 +393,12 @@ export function Canvas({
 
   const panelStyle = selectedElement?.style
     ? {
-        stroke: selectedElement.style.stroke,
-        strokeWidth: selectedElement.style.strokeWidth,
-        fill: selectedElement.style.fill,
-        opacity: selectedElement.style.opacity,
-        sketchy: selectedElement.style.sketchy,
-      }
+      stroke: selectedElement.style.stroke,
+      strokeWidth: selectedElement.style.strokeWidth,
+      fill: selectedElement.style.fill,
+      opacity: selectedElement.style.opacity,
+      sketchy: selectedElement.style.sketchy,
+    }
     : activeStyle;
 
   const supportsFill =
@@ -491,8 +492,11 @@ export function Canvas({
     <TooltipProvider delay={250}>
       <div
         ref={containerRef}
-        className="relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none"
-      >
+        // className="relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none"
+        className={cn(
+          "relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none",
+          readOnly ? "cursor-default" : TOOL_CURSOR_CLASS[tool],
+        )}>
         <canvas
           ref={canvasRef}
           aria-label="Whiteboard canvas"

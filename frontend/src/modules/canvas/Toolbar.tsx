@@ -39,6 +39,15 @@ const FREEHAND_TOOLS: readonly ToolItem[] = [
   { id: "eraser", label: "Eraser", shortcut: "E", icon: Eraser },
 ];
 
+export const TOOL_CURSOR_CLASS: Record<ToolType, string> = {
+  select: "cursor-default",
+  rect: "cursor-crosshair",
+  ellipse: "cursor-crosshair",
+  line: "cursor-crosshair",
+  pencil: "cursor-crosshair",
+  eraser: "cursor-eraser",
+};
+
 interface ToolbarProps {
   tool: ToolType;
   onToolChange: (tool: ToolType) => void;
