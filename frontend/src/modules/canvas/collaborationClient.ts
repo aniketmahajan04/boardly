@@ -38,7 +38,9 @@ export function createCollaborationClient(options: CollaborationClientOptions) {
   return {
     activate: () => client.activate(),
     deactivate: () => client.deactivate(),
+    connected: () => client.connected,
     publishElements(elements: ElementDto[]) {
+      if (!client.connected) return false;
       elementBatch.push(...elements);
       if (elementTimer) return;
       elementTimer = setTimeout(() => {
@@ -49,6 +51,7 @@ export function createCollaborationClient(options: CollaborationClientOptions) {
           client.publish({ destination: `/app/room/${roomId}/op`, body: JSON.stringify(batch) });
         }
       }, 50);
+      return true;
     },
     publishCursor(cursor: unknown) {
       const now = Date.now();

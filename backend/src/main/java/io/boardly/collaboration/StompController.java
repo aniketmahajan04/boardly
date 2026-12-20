@@ -1,7 +1,7 @@
 package io.boardly.collaboration;
 
 import io.boardly.canvas.CanvasService;
-import io.boardly.canvas.internal.ElementDto;
+import io.boardly.canvas.ElementDto;
 import io.boardly.collaboration.internal.LwwMergeService;
 import io.boardly.collaboration.internal.RoomRegistry;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -16,8 +16,11 @@ import java.util.UUID;
 
 @Controller
 public class StompController {
-    public record CursorUpdate(String userId, Object cursor) { }
-    public record InitialScene(String roomId, List<ElementDto> elements) { }
+    public record CursorUpdate(String userId, Object cursor) {
+    }
+
+    public record InitialScene(String roomId, List<ElementDto> elements) {
+    }
 
     private final CanvasService canvasService;
     private final LwwMergeService mergeService;
@@ -58,10 +61,12 @@ public class StompController {
     }
 
     private UUID authorizedDrawing(String roomId, Principal principal) {
-        if (principal == null) throw new org.springframework.messaging.MessagingException("Authentication required");
+        if (principal == null)
+            throw new org.springframework.messaging.MessagingException("Authentication required");
         UUID drawingId;
-        try { drawingId = UUID.fromString(roomId); }
-        catch (IllegalArgumentException exception) {
+        try {
+            drawingId = UUID.fromString(roomId);
+        } catch (IllegalArgumentException exception) {
             throw new org.springframework.messaging.MessagingException("Invalid room id", exception);
         }
         if (!canvasService.canAccess(drawingId, principal.getName())) {

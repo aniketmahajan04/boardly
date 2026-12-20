@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import io.boardly.canvas.internal.ElementDto;
+import io.boardly.canvas.ElementDto;
 
 public record DrawingDetails(UUID id, String title, boolean publicDrawing, List<ElementDto> elements,
         Map<String, Object> appState, Instant updatedAt) {

@@ -7,7 +7,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,25 +18,24 @@ import io.boardly.canvas.dto.DrawingSummary;
 import io.boardly.canvas.dto.UpdateDrawingRequest;
 import io.boardly.canvas.internal.DrawingEntity;
 import io.boardly.canvas.internal.DrawingRepository;
-import io.boardly.canvas.internal.ElementDto;
 
 @Service
 public class CanvasService {
 
-    private final java.util.concurrent.ScheduledExecutorService saveScheduler =
-            Executors.newSingleThreadScheduledExecutor(r -> {
+    private final java.util.concurrent.ScheduledExecutorService saveScheduler = Executors
+            .newSingleThreadScheduledExecutor(r -> {
                 Thread thread = new Thread(r, "canvas-debounced-save");
                 thread.setDaemon(true);
                 return thread;
             });
     private final ConcurrentHashMap<UUID, ScheduledFuture<?>> pendingSaves = new ConcurrentHashMap<>();
-    @Autowired
-    private ApplicationContext applicationContext;
+    private final ApplicationContext applicationContext;
 
     private final DrawingRepository repo;
 
-    public CanvasService(DrawingRepository repo) {
+    public CanvasService(DrawingRepository repo, ApplicationContext applicationContext) {
         this.repo = repo;
+        this.applicationContext = applicationContext;
     }
 
     @Transactional(readOnly = true)
@@ -51,11 +49,15 @@ public class CanvasService {
         drawingEntity.replaceElements(elements);
     }
 
-    /** Debounces collaborative full-scene persistence through the existing save path. */
+    /**
+     * Debounces collaborative full-scene persistence through the existing save
+     * path.
+     */
     public void scheduleSave(UUID drawingId, List<ElementDto> elements) {
         List<ElementDto> snapshot = List.copyOf(elements);
         pendingSaves.compute(drawingId, (id, prior) -> {
-            if (prior != null) prior.cancel(false);
+            if (prior != null)
+                prior.cancel(false);
             ScheduledFuture<?>[] scheduled = new ScheduledFuture<?>[1];
             scheduled[0] = saveScheduler.schedule(() -> {
                 try {

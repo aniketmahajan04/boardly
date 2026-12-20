@@ -7,8 +7,12 @@ import javax.crypto.SecretKey;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.stereotype.Component;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
 
+import io.boardly.user.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -16,8 +20,14 @@ import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 
-@Component
-public class JwtTokenProvider {
+@Service
+public class JwtTokenProvider implements JwtService {
+
+    private final UserDetailsService userDetailsService;
+
+    public JwtTokenProvider(UserDetailsService userDetailsService) {
+        this.userDetailsService = userDetailsService;
+    }
 
     @Value("${app.jwt.secret}")
     private String jwtString;
@@ -58,6 +68,16 @@ public class JwtTokenProvider {
             System.out.println("Authentication denied invalid token: " + e.getMessage());
             return false;
         }
+    }
+
+    @Override
+    public Authentication authenticate(String token) {
+        String username = extractUsername(token);
+        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+        if (!validateToken(token, userDetails)) {
+            throw new IllegalArgumentException("Invalid token");
+        }
+        return new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
     }
 
     private boolean isTokenExpired(String token) {

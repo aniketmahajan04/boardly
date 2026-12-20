@@ -1,6 +1,6 @@
 package io.boardly.collaboration.internal;
 
-import io.boardly.canvas.internal.ElementDto;
+import io.boardly.canvas.ElementDto;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;

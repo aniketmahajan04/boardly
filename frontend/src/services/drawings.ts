@@ -55,4 +55,11 @@ export const drawingsService = {
     });
     return data;
   },
+
+  async setPublic(id: string, isPublic: boolean) {
+    const { data } = await api.patch<DrawingSummary>(`/api/drawings/${id}`, {
+      isPublic,
+    });
+    return data;
+  },
 };

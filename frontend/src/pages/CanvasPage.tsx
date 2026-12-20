@@ -1,47 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Copy } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
 import { ModeToggle } from "../components/mode-toggle";
 import { Button } from "../components/ui/button";
 import { Canvas, useCanvasElements, type ElementDto } from "../modules/canvas";
-import { drawingsService, type DrawingDetails } from "../services/drawings";
+import { createCollaborationClient } from "../modules/canvas/collaborationClient";
+import { TOKEN_KEY } from "../services/api";
+import { drawingsService } from "../services/drawings";
 
 /**
  * Full-viewport whiteboard backed by the HTTP drawings API.
  */
 export default function CanvasPage() {
+  const { drawingId: requestedDrawingId } = useParams();
   const [drawingId, setDrawingId] = useState<string | null>(null);
   const [initialElements, setInitialElements] = useState<ElementDto[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const elementsRef = useRef<ElementDto[]>([]);
-  const loadPromiseRef = useRef<Promise<DrawingDetails> | null>(null);
-
   useEffect(() => {
     let cancelled = false;
-    if (!loadPromiseRef.current) {
-      loadPromiseRef.current = (async () => {
-        const drawings = await drawingsService.list();
-        const summary =
-          drawings[0] ?? (await drawingsService.create("My canvas"));
-        return drawingsService.get(summary.id);
-      })();
-    }
-    loadPromiseRef.current
-      .then((drawing) => {
+    setDrawingId(null);
+    setInitialElements(null);
+    setLoadError(null);
+    (async () => {
+      try {
+        const drawing = requestedDrawingId
+          ? await drawingsService.get(requestedDrawingId)
+          : await (async () => {
+              const drawings = await drawingsService.list();
+              const summary =
+                drawings[0] ?? (await drawingsService.create("My canvas"));
+              return drawingsService.get(summary.id);
+            })();
         if (!cancelled) {
           setDrawingId(drawing.id);
           elementsRef.current = drawing.elements ?? [];
           setInitialElements(drawing.elements ?? []);
         }
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) {
-          setLoadError("Could not load your canvas. Check your sign-in and backend connection.");
+          setLoadError(
+            "Could not load this canvas. Check your access and backend connection.",
+          );
         }
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [requestedDrawingId]);
 
   if (loadError) {
     return (
@@ -76,10 +83,63 @@ function LoadedCanvas({
   initialElements: ElementDto[];
   elementsRef: React.MutableRefObject<ElementDto[]>;
 }) {
-  const { elements, commitElement, undo, redo, canUndo, canRedo } =
-    useCanvasElements(initialElements);
+  const {
+    elements,
+    commitElement,
+    applyRemoteUpdate,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  } = useCanvasElements(initialElements);
   const saveQueueRef = useRef(Promise.resolve());
+  const collaborationRef = useRef<
+    ReturnType<typeof createCollaborationClient> | null
+  >(null);
+  const [shareStatus, setShareStatus] = useState("Copy collaboration link");
   elementsRef.current = elements;
+
+  useEffect(() => {
+    const jwt = localStorage.getItem(TOKEN_KEY);
+    if (!jwt) return;
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
+    const wsUrl = `${backendUrl.replace(/^http/, "ws").replace(/\/$/, "")}/ws`;
+    const client = createCollaborationClient({
+      url: wsUrl,
+      roomId: drawingId,
+      jwt,
+      onElements: (incoming) => {
+        const merged = elementsRef.current.slice();
+        for (const element of incoming) {
+          const index = merged.findIndex((item) => item.id === element.id);
+          if (index < 0) merged.push(element);
+          else if (element.version > merged[index].version) merged[index] = element;
+        }
+        elementsRef.current = merged;
+        applyRemoteUpdate(incoming);
+      },
+      onCursor: () => undefined,
+    });
+    collaborationRef.current = client;
+    void client.activate();
+    return () => {
+      collaborationRef.current = null;
+      void client.deactivate();
+    };
+  }, [applyRemoteUpdate, drawingId, elementsRef]);
+
+  const handleShare = useCallback(async () => {
+    try {
+      await drawingsService.setPublic(drawingId, true);
+      const link = `${window.location.origin}/canvas/${drawingId}`;
+      await navigator.clipboard.writeText(link);
+      setShareStatus("Link copied");
+      window.setTimeout(() => setShareStatus("Copy collaboration link"), 2200);
+    } catch {
+      setShareStatus("Could not copy link");
+      window.setTimeout(() => setShareStatus("Copy collaboration link"), 2200);
+    }
+  }, [drawingId]);
 
   const handleCommit = useCallback(
     (element: ElementDto, done: boolean) => {
@@ -90,11 +150,14 @@ function LoadedCanvas({
         if (index === -1) next.push(element);
         else if (element.version >= next[index].version) next[index] = element;
         elementsRef.current = next;
-        saveQueueRef.current = saveQueueRef.current
-          .catch(() => undefined)
-          .then(() => drawingsService.saveElements(drawingId, next))
-          .then(() => undefined)
-          .catch(() => undefined);
+        const sentToCollaboration = collaborationRef.current?.publishElements([element]);
+        if (!sentToCollaboration) {
+          saveQueueRef.current = saveQueueRef.current
+            .catch(() => undefined)
+            .then(() => drawingsService.saveElements(drawingId, next))
+            .then(() => undefined)
+            .catch(() => undefined);
+        }
       }
     },
     [commitElement, drawingId, elementsRef],
@@ -111,7 +174,13 @@ function LoadedCanvas({
             Whiteboard
           </span>
         </div>
-        <ModeToggle />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleShare}>
+            <Copy className="mr-2 size-4" />
+            {shareStatus}
+          </Button>
+          <ModeToggle />
+        </div>
       </header>
 
       <main className="relative min-h-0 flex-1">
