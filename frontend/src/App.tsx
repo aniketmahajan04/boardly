@@ -5,6 +5,7 @@ import { Button } from "./components/ui/button";
 import CanvasPage from "./pages/CanvasPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import { MovingLine } from "./components/hero/moving_line";
 
 function Home() {
   return (
@@ -38,6 +39,7 @@ function Home() {
               <Link to="/login">Login</Link>
             </Button>
           </div>
+          <MovingLine />
         </div>
       </main>
     </div>
