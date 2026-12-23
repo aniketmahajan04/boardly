@@ -28,7 +28,7 @@ export function Logo({
             >
                 <Workflow className="h-5 w-5" />
             </span>
-            <span className="text-lg">FlowAgent</span>
+            <span className="text-lg">Boardly</span>
         </Link>
     );
 }
@@ -50,11 +50,11 @@ function BrandPanel() {
             <div className="relative space-y-10">
                 <div className="max-w-md space-y-3">
                     <h2 className="text-3xl font-bold leading-tight tracking-tight xl:text-4xl">
-                        Build agent workflows you can watch run.
+                        Make space for ideas worth sharing.
                     </h2>
                     <p className="text-base leading-relaxed text-slate-300">
-                        Chain LLM calls, HTTP requests and approvals on a canvas, then
-                        follow every step, token and cost as it executes.
+                        Sketch, plan and think together on a shared whiteboard made
+                        for ideas in progress.
                     </p>
                 </div>
             </div>

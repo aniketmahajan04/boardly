@@ -8,12 +8,12 @@ export const MovingLine = () => {
         <svg
           viewBox="0 0 2100 650"
           fill="none"
-          className="h-auto w-[1800px] scale-150"
+          className="h-auto w-[1800px] scale-150 text-foreground"
         >
           <path
             id="combined-curve"
             fill="none"
-            stroke="#888888"
+            stroke="currentColor"
             strokeWidth="2"
             strokeDasharray="8 10"
             strokeLinecap="round"
@@ -41,7 +41,7 @@ export const MovingLine = () => {
               id="marquee-text-first"
               href="#combined-curve"
               startOffset="100%"
-              className="fill-[#1A1A1A] font-normal opacity-40 [baseline-shift:-20%]"
+              className="fill-current font-normal opacity-40 [baseline-shift:-20%]"
             >
               {TEXT}
 
