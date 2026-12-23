@@ -32,7 +32,7 @@ export default function Login() {
   return (
     <AuthLayout
       title="Welcome back"
-      description="Sign in to build and monitor your agent workflows."
+      description="Pick up where you left off and keep your ideas moving."
       footer={<LoginFooter />}
     >
       <LoginForm onSubmit={handleLogin} />

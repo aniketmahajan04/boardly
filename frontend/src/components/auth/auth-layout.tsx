@@ -1,111 +1,57 @@
-import { Workflow } from "lucide-react";
+import { ArrowLeft, Sparkles, Workflow } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "../../lib/utils";
 import { ModeToggle } from "../mode-toggle";
 
-export function Logo({
-    className,
-    inverted,
-}: {
-    className?: string;
-    inverted?: boolean;
-}) {
-    return (
-        <Link
-            to="/"
-            className={cn(
-                "inline-flex items-center gap-2.5 font-bold tracking-tight",
-                className,
-            )}
-        >
-            <span
-                className={cn(
-                    "grid h-9 w-9 place-items-center rounded-xl",
-                    inverted
-                        ? "bg-cyan-400 text-slate-950"
-                        : "bg-primary text-primary-foreground",
-                )}
-            >
-                <Workflow className="h-5 w-5" />
-            </span>
-            <span className="text-lg">Boardly</span>
-        </Link>
-    );
-}
-
-function BrandPanel() {
-    return (
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand p-10 text-white lg:flex xl:p-14">
-            <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_85%_0%,hsl(190_90%_45%/0.2),transparent)]"
-            />
-            <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 [background-image:radial-gradient(hsl(0_0%_100%/0.07)_1px,transparent_1px)] [background-size:22px_22px]"
-            />
-
-            <Logo inverted className="relative text-white" />
-
-            <div className="relative space-y-10">
-                <div className="max-w-md space-y-3">
-                    <h2 className="text-3xl font-bold leading-tight tracking-tight xl:text-4xl">
-                        Make space for ideas worth sharing.
-                    </h2>
-                    <p className="text-base leading-relaxed text-slate-300">
-                        Sketch, plan and think together on a shared whiteboard made
-                        for ideas in progress.
-                    </p>
-                </div>
-            </div>
-
-            <p className="relative text-sm text-slate-400">
-                Open source under the MIT license.
-            </p>
-        </aside>
-    );
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link
+      to="/"
+      className={cn("inline-flex items-center gap-2.5 font-bold tracking-tight", className)}
+    >
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#171717] text-white">
+        <Workflow className="h-5 w-5" />
+      </span>
+      <span className="text-lg">Boardly</span>
+    </Link>
+  );
 }
 
 type AuthLayoutProps = {
-    title: string;
-    description: string;
-    children: React.ReactNode;
-    footer: React.ReactNode;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+  footer: React.ReactNode;
 };
 
-export function AuthLayout({
-    title,
-    description,
-    children,
-    footer,
-}: AuthLayoutProps) {
-    return (
-        <div className="grid min-h-dvh lg:grid-cols-[5fr_6fr]">
-            <BrandPanel />
-
-            <div className="flex min-h-dvh flex-col">
-                <header className="flex items-center justify-between px-5 py-4 sm:px-8 lg:justify-end">
-                    <Logo className="lg:hidden" />
-                    <ModeToggle />
-                </header>
-
-                <main className="flex flex-1 items-center justify-center px-5 pb-10 sm:px-8">
-                    <div className="w-full max-w-md sm:rounded-2xl sm:border sm:bg-card sm:p-8 sm:shadow-sm">
-                        <div className="mb-8 space-y-2">
-                            <h1 className="text-2xl font-bold tracking-tight sm:text-[1.65rem]">
-                                {title}
-                            </h1>
-                            <p className="text-sm leading-relaxed text-muted-foreground">
-                                {description}
-                            </p>
-                        </div>
-                        {children}
-                        <p className="mt-6 text-center text-sm text-muted-foreground">
-                            {footer}
-                        </p>
-                    </div>
-                </main>
-            </div>
+export function AuthLayout({ title, description, children, footer }: AuthLayoutProps) {
+  return (
+    <div className="min-h-dvh bg-[#fffef9] text-[#171717] dark:bg-[#171b22] dark:text-[#f5f4f0]">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-9 sm:py-5">
+        <Logo />
+        <div className="flex items-center gap-3">
+          <Link to="/" className="hidden items-center gap-1 text-xs font-medium text-[#66635c] hover:text-[#171717] dark:text-[#c0c1c4] dark:hover:text-white sm:inline-flex">
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to home
+          </Link>
+          <ModeToggle />
         </div>
-    );
+      </header>
+
+      <main className="relative mx-auto flex min-h-[calc(100dvh-76px)] max-w-6xl items-center justify-center overflow-hidden px-5 py-10 sm:px-9">
+        <div aria-hidden className="pointer-events-none absolute left-[8%] top-[12%] hidden h-24 w-24 rotate-[-10deg] rounded-2xl border border-[#e8b1d5] bg-[#ffd9f0] sm:block" />
+        <div aria-hidden className="pointer-events-none absolute bottom-[13%] right-[8%] hidden h-20 w-20 rotate-[12deg] rounded-full border-2 border-[#202020] bg-[#a6e4d0] sm:block" />
+        <section className="relative z-[1] w-full max-w-md rounded-2xl border border-[#171717]/15 bg-white p-6 shadow-[0_22px_70px_-38px_rgba(23,23,23,.35)] sm:p-9 dark:border-white/15 dark:bg-[#20242c]">
+          <div className="mb-7 space-y-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff0a8] px-3 py-1 text-[10px] font-semibold text-[#171717] sm:text-xs">
+              <Sparkles className="h-3 w-3" /> A little space for big ideas
+            </span>
+            <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">{title}</h1>
+            <p className="text-sm leading-6 text-[#66635c] dark:text-[#c0c1c4]">{description}</p>
+          </div>
+          {children}
+          <p className="mt-6 text-center text-sm text-[#66635c] dark:text-[#c0c1c4]">{footer}</p>
+        </section>
+      </main>
+    </div>
+  );
 }

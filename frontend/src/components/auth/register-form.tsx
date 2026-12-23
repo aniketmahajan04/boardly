@@ -173,7 +173,7 @@ export function RegisterForm({
       <Button
         type="submit"
         size="lg"
-        className="h-11 w-full text-base font-semibold"
+        className="h-11 w-full rounded-full bg-[#171717] text-base font-semibold text-white hover:bg-[#333] dark:bg-[#f5f4f0] dark:text-[#171b22] dark:hover:bg-white"
         disabled={isSubmitting}
       >
         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -189,7 +189,7 @@ export function RegisterFooter() {
       Already have an account?{" "}
       <Link
         to="/login"
-        className="font-semibold text-primary underline-offset-4 hover:underline"
+        className="font-semibold text-[#171717] underline-offset-4 hover:underline dark:text-white"
       >
         Login
       </Link>

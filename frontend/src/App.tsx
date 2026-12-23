@@ -12,23 +12,18 @@ import {
   Square,
   Workflow,
 } from "lucide-react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { Logo } from "./components/auth/auth-layout";
 import { ModeToggle } from "./components/mode-toggle";
 import CanvasPage from "./pages/CanvasPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { MovingLine } from "./components/hero/moving_line";
+import NotFound from "./pages/NotFound";
 
 function CanvasPreview() {
   return (
     <div className="relative mx-auto w-full max-w-[790px] text-left">
-      {/*<div className="absolute -left-10 top-8 hidden h-20 w-20 rotate-[-12deg] items-center justify-center rounded-[45%_55%_48%_52%] bg-[#ff684f] text-white shadow-lg sm:flex">
-        <Pencil className="h-7 w-7" />
-      </div> */}
-      {/* <div className="absolute -right-8 top-20 hidden h-16 w-16 rotate-12 items-center justify-center rounded-full bg-[#ae72ee] text-white shadow-lg sm:flex">
-         <Sparkles className="h-6 w-6" />
-      </div> */}
       <div className="overflow-hidden rounded-2xl border-[1px] border-foreground/90 bg-card shadow-[0_22px_70px_-30px_rgba(0,0,0,.32)]">
         <div className="flex h-11 items-center justify-between border-b px-3 sm:px-4">
           <div className="flex items-center gap-2">
@@ -377,7 +372,7 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/canvas" element={<CanvasPage />} />
       <Route path="/canvas/:drawingId" element={<CanvasPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
