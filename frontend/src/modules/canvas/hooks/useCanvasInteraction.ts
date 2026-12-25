@@ -86,6 +86,7 @@ interface UseCanvasInteractionParams {
   setViewport: React.Dispatch<React.SetStateAction<Viewport>>;
   onElementCommit: (el: ElementDto, done: boolean) => void;
   onTextStart: (element: ElementDto) => void;
+  onAddStickyNote: () => void;
   isEditingText: boolean;
   onTextFinish: () => void;
   onUndo: () => void;
@@ -117,6 +118,7 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     setViewport,
     onElementCommit,
     onTextStart,
+    onAddStickyNote,
     isEditingText,
     onTextFinish,
     onUndo,
@@ -148,6 +150,7 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     readOnly,
     onElementCommit,
     onTextStart,
+    onAddStickyNote,
     isEditingText,
     onTextFinish,
     onUndo,
@@ -169,6 +172,7 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
       readOnly,
       onElementCommit,
       onTextStart,
+      onAddStickyNote,
       isEditingText,
       onTextFinish,
       onUndo,
@@ -401,6 +405,9 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
           break;
         case "t":
           latestRef.current.setTool("text");
+          break;
+        case "n":
+          latestRef.current.onAddStickyNote();
           break;
         case "e":
           latestRef.current.setTool("eraser");

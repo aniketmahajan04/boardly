@@ -2,7 +2,7 @@
 export type Pt = [number, number];
 
 /** The shape kinds supported by the whiteboard data model. */
-export type ElementType = "rect" | "ellipse" | "line" | "pencil" | "text";
+export type ElementType = "rect" | "ellipse" | "line" | "pencil" | "text" | "sticky";
 
 /** Visual style properties stored on every whiteboard element. */
 export interface ElementStyle {
@@ -29,7 +29,7 @@ export interface ElementDto {
   w: number;
   h: number;
   points: Pt[];
-  /** Text content for text elements; omitted for all other element types. */
+  /** Text content for text and sticky note elements; omitted for all other element types. */
   text?: string;
   style: ElementStyle;
   version: number;

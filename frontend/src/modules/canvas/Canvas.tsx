@@ -17,7 +17,10 @@ import {
   useCanvasInteraction,
 } from "./hooks/useCanvasInteraction";
 import {
+  DEFAULT_STICKY_FILL,
   DEFAULT_STROKE_TOKEN,
+  STICKY_DEFAULT_SIZE,
+  STICKY_PADDING,
   TEXT_LINE_HEIGHT,
   createColorResolver,
   getTextFontFamily,
@@ -27,6 +30,7 @@ import {
   resolveFillForMode,
   getFillMode,
 } from "./render/drawElement";
+import { findTopElementAt } from "./geometry";
 import type {
   CanvasProps,
   ElementDto,
@@ -85,6 +89,7 @@ export function Canvas({
   const [tool, setTool] = useState<ToolType>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [textEditor, setTextEditor] = useState<ElementDto | null>(null);
+  const textEditorOriginRef = useRef<ElementDto | null>(null);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [activeStyle, setActiveStyle] =
     useState<Omit<ElementStyle, "seed">>(DEFAULT_STYLE);
@@ -287,8 +292,12 @@ export function Canvas({
       heightCss: height,
       dpr,
       viewport,
-      elements: textEditor ? scene.filter((el) => el.id !== textEditor.id) : scene,
+      elements:
+        textEditor && textEditor.type === "text"
+          ? scene.filter((el) => el.id !== textEditor.id)
+          : scene,
       selectedId,
+      editingElementId: textEditor?.type === "sticky" ? textEditor.id : null,
       eraserHoverId: eraserHoverIdRef.current,
       themeColors: themeColorsRef.current,
       resolveColor: colorResolverRef.current.resolve,
@@ -384,6 +393,46 @@ export function Canvas({
     };
   }, [requestRedraw]);
 
+  const handleAddStickyNote = useCallback(() => {
+    if (readOnly) return;
+    const { width, height } = sizeRef.current;
+    const centerWorldX = (width / 2 - viewport.x) / viewport.zoom;
+    const centerWorldY = (height / 2 - viewport.y) / viewport.zoom;
+
+    const note: ElementDto = {
+      id: crypto.randomUUID(),
+      type: "sticky",
+      x: centerWorldX - STICKY_DEFAULT_SIZE.w / 2,
+      y: centerWorldY - STICKY_DEFAULT_SIZE.h / 2,
+      w: STICKY_DEFAULT_SIZE.w,
+      h: STICKY_DEFAULT_SIZE.h,
+      points: [],
+      text: "",
+      style: {
+        ...activeStyle,
+        fill: DEFAULT_STICKY_FILL,
+        seed: rough.newSeed(),
+      },
+      version: 1,
+      updatedAt: Date.now(),
+      deleted: false,
+    };
+
+    pendingCommitsRef.current.set(note.id, note);
+    recordLocalHistory(null, note);
+    onElementCommit(note, true);
+    setSelectedId(note.id);
+    setTool("select");
+    requestRedraw();
+  }, [
+    activeStyle,
+    onElementCommit,
+    readOnly,
+    recordLocalHistory,
+    requestRedraw,
+    viewport,
+  ]);
+
   const interaction = useCanvasInteraction({
     canvasRef,
     elements,
@@ -396,6 +445,7 @@ export function Canvas({
     viewport,
     setViewport,
     onElementCommit,
+    onAddStickyNote: handleAddStickyNote,
     isEditingText: Boolean(textEditor),
     onTextFinish: () => finishTextEditor(true),
     onTextStart: (element) => {
@@ -404,17 +454,18 @@ export function Canvas({
         const previous = draftRef.current?.id === textEditor.id
           ? draftRef.current
           : textEditor;
-        if (previous.text?.trim()) {
+        if (previous.type === "sticky" || previous.text?.trim()) {
           const committed: ElementDto = {
             ...previous,
-            version: 1,
+            version: (textEditorOriginRef.current?.version ?? previous.version) + 1,
             updatedAt: Date.now(),
           };
           pendingCommitsRef.current.set(committed.id, committed);
-          recordLocalHistory(null, committed);
+          recordLocalHistory(textEditorOriginRef.current, committed);
           onElementCommit(committed, true);
         }
       }
+      textEditorOriginRef.current = null;
       draftRef.current = element;
       setTextEditor(element);
     },
@@ -431,6 +482,16 @@ export function Canvas({
 
   const updateTextEditor = (text: string) => {
     if (!textEditor) return;
+    if (textEditor.type === "sticky") {
+      const updated: ElementDto = {
+        ...textEditor,
+        text,
+      };
+      draftRef.current = updated;
+      setTextEditor(updated);
+      requestRedraw();
+      return;
+    }
     const fontSize = Math.max(16, textEditor.style.strokeWidth * 4);
     const lines = text.split("\n");
     const updated: ElementDto = {
@@ -449,21 +510,41 @@ export function Canvas({
     const edited = draftRef.current?.id === textEditor.id
       ? draftRef.current
       : textEditor;
+    const origin = textEditorOriginRef.current;
+    textEditorOriginRef.current = null;
     draftRef.current = null;
     setTextEditor(null);
-    if (commit && edited.text?.trim()) {
+
+    if (commit && (edited.type === "sticky" || edited.text?.trim())) {
       const finalElement: ElementDto = {
         ...edited,
-        version: 1,
+        version: origin ? origin.version + 1 : 1,
         updatedAt: Date.now(),
       };
       pendingCommitsRef.current.set(finalElement.id, finalElement);
-      recordLocalHistory(null, finalElement);
+      recordLocalHistory(origin, finalElement);
       onElementCommit(finalElement, true);
       setSelectedId(finalElement.id);
     }
     setTool("select");
     requestRedraw();
+  };
+
+  const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (readOnly) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const worldPt: [number, number] = [
+      (e.clientX - rect.left - viewport.x) / viewport.zoom,
+      (e.clientY - rect.top - viewport.y) / viewport.zoom,
+    ];
+    const hit = findTopElementAt(elements, worldPt, viewport.zoom);
+    if (hit && hit.type === "sticky") {
+      textEditorOriginRef.current = hit;
+      draftRef.current = hit;
+      setSelectedId(hit.id);
+      setTextEditor(hit);
+      requestRedraw();
+    }
   };
 
   useLayoutEffect(() => {
@@ -491,15 +572,18 @@ export function Canvas({
     }
     : activeStyle;
 
+  const isStickyTarget =
+    selectedElement?.type === "sticky" || textEditor?.type === "sticky";
+
   const isTextTarget =
     tool === "text" ||
-    Boolean(textEditor) ||
+    textEditor?.type === "text" ||
     selectedElement?.type === "text";
 
   const activeTextFontSize =
     selectedElement?.type === "text"
       ? getTextFontSize(selectedElement)
-      : textEditor
+      : textEditor?.type === "text"
         ? getTextFontSize(textEditor)
         : undefined;
 
@@ -530,7 +614,7 @@ export function Canvas({
 
       let nextFill = patch.fill !== undefined ? patch.fill : current.style.fill;
       const nextStroke = patch.stroke ?? current.style.stroke;
-      if (patch.stroke !== undefined && nextFill) {
+      if (current.type !== "sticky" && patch.stroke !== undefined && nextFill) {
         nextFill = resolveFillForMode(getFillMode(nextFill), nextStroke);
       }
 
@@ -615,6 +699,7 @@ export function Canvas({
           className="absolute inset-0 block h-full w-full touch-none"
           style={{ cursor }}
           onContextMenu={(e) => e.preventDefault()}
+          onDoubleClick={handleCanvasDoubleClick}
           onPointerDown={interaction.onPointerDown}
           onPointerMove={interaction.onPointerMove}
           onPointerUp={interaction.onPointerUp}
@@ -636,18 +721,39 @@ export function Canvas({
                 finishTextEditor(false);
               }
             }}
-            className="absolute z-10 resize-none overflow-hidden border border-primary/50 bg-transparent p-0 outline-none"
+            className={
+              textEditor.type === "sticky"
+                ? "absolute z-10 resize-none overflow-hidden border-0 bg-transparent p-0 outline-none"
+                : "absolute z-10 resize-none overflow-hidden border border-primary/50 bg-transparent p-0 outline-none"
+            }
             style={{
-              left: viewport.x + textEditor.x * viewport.zoom,
-              top: viewport.y + textEditor.y * viewport.zoom,
-              width: Math.max(80, textEditor.w * viewport.zoom + 4),
-              height: Math.max(32, textEditor.h * viewport.zoom + 4),
+              left:
+                viewport.x +
+                (textEditor.x + (textEditor.type === "sticky" ? STICKY_PADDING : 0)) *
+                  viewport.zoom,
+              top:
+                viewport.y +
+                (textEditor.y + (textEditor.type === "sticky" ? STICKY_PADDING : 0)) *
+                  viewport.zoom,
+              width:
+                textEditor.type === "sticky"
+                  ? Math.max(24, (textEditor.w - STICKY_PADDING * 2) * viewport.zoom)
+                  : Math.max(80, textEditor.w * viewport.zoom + 4),
+              height:
+                textEditor.type === "sticky"
+                  ? Math.max(24, (textEditor.h - STICKY_PADDING * 2) * viewport.zoom)
+                  : Math.max(32, textEditor.h * viewport.zoom + 4),
               color: textEditor.style.stroke,
               caretColor: textEditor.style.stroke,
-              fontSize: `${getTextFontSize(textEditor) * viewport.zoom}px`,
+              fontSize: `${
+                (textEditor.type === "sticky"
+                  ? Math.max(16, textEditor.style.strokeWidth * 4)
+                  : getTextFontSize(textEditor)) * viewport.zoom
+              }px`,
               lineHeight: TEXT_LINE_HEIGHT,
               fontFamily: getTextFontFamily(textEditor.style.sketchy),
-              whiteSpace: "pre",
+              whiteSpace: textEditor.type === "sticky" ? "pre-wrap" : "pre",
+              overflowWrap: textEditor.type === "sticky" ? "break-word" : "normal",
             }}
           />
         )}
@@ -655,6 +761,7 @@ export function Canvas({
         <Toolbar
           tool={tool}
           onToolChange={setTool}
+          onAddStickyNote={handleAddStickyNote}
           sketchy={activeStyle.sketchy}
           onToggleSketchy={handleToggleSketchy}
           readOnly={readOnly}
@@ -665,6 +772,7 @@ export function Canvas({
           style={panelStyle}
           supportsFill={supportsFill}
           isTextTarget={isTextTarget}
+          isStickyTarget={isStickyTarget}
           activeTextFontSize={activeTextFontSize}
           onStyleChange={applyStylePatch}
         />

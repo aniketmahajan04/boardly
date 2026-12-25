@@ -4,6 +4,7 @@ import {
   Eraser,
   MousePointer2,
   Pencil,
+  StickyNote,
   Type,
   Signature,
   Slash,
@@ -54,6 +55,7 @@ export const TOOL_CURSOR_CLASS: Record<ToolType, string> = {
 interface ToolbarProps {
   tool: ToolType;
   onToolChange: (tool: ToolType) => void;
+  onAddStickyNote: () => void;
   sketchy: boolean;
   onToggleSketchy: () => void;
   readOnly?: boolean;
@@ -66,6 +68,7 @@ interface ToolbarProps {
 export function Toolbar({
   tool,
   onToolChange,
+  onAddStickyNote,
   sketchy,
   onToggleSketchy,
   readOnly = false,
@@ -161,6 +164,29 @@ export function Toolbar({
 
         <div className="flex items-center gap-2">
           {FREEHAND_TOOLS.map(renderToolButton)}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={readOnly}
+                  aria-label="Sticky note (N)"
+                  onClick={onAddStickyNote}
+                  className="size-10 shrink-0 rounded-xl text-muted-foreground transition-all duration-150 hover:bg-muted/80 hover:text-foreground active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+                >
+                  <StickyNote className="size-4.5" />
+                </Button>
+              }
+            />
+            <TooltipContent side="bottom">
+              <span>Sticky note</span>
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+                N
+              </kbd>
+            </TooltipContent>
+          </Tooltip>
         </div>
 
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />

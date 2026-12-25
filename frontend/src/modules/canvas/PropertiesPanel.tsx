@@ -3,7 +3,9 @@ import { Button } from "../../components/ui/button";
 import { Slider } from "../../components/ui/slider";
 import {
   CLEAN_FONT_FAMILY,
+  DEFAULT_STICKY_FILL,
   HAND_FONT_FAMILY,
+  STICKY_SWATCHES,
   TEXT_SIZE_PRESETS,
   getFillMode,
   resolveFillForMode,
@@ -28,6 +30,7 @@ interface PropertiesPanelProps {
   style: Omit<ElementStyle, "seed">;
   supportsFill: boolean;
   isTextTarget: boolean;
+  isStickyTarget: boolean;
   activeTextFontSize?: number;
   onStyleChange: (patch: Partial<ElementStyle>, done: boolean) => void;
 }
@@ -41,16 +44,19 @@ export function PropertiesPanel({
   style,
   supportsFill,
   isTextTarget,
+  isStickyTarget,
   activeTextFontSize,
   onStyleChange,
 }: PropertiesPanelProps) {
   const fillMode = getFillMode(style.fill);
   const opacityPercent = Math.round(style.opacity * 100);
+  const isFontTarget = isTextTarget || isStickyTarget;
 
   const handleStrokeSelect = (nextStroke: string) => {
-    const nextFill = supportsFill
-      ? resolveFillForMode(fillMode, nextStroke)
-      : style.fill;
+    const nextFill =
+      supportsFill && !isStickyTarget
+        ? resolveFillForMode(fillMode, nextStroke)
+        : style.fill;
     onStyleChange({ stroke: nextStroke, fill: nextFill }, true);
   };
 
@@ -72,9 +78,39 @@ export function PropertiesPanel({
       )}
     >
       <div className="space-y-4">
-        {/* Stroke color swatches from the app theme */}
+        {/* Sticky note background color swatches */}
+        {isStickyTarget && (
+          <section className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Note color</p>
+            <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Sticky note color">
+              {STICKY_SWATCHES.map((swatch) => {
+                const currentFill = style.fill ?? DEFAULT_STICKY_FILL;
+                const isSelected = currentFill === swatch.token;
+                return (
+                  <button
+                    key={swatch.token}
+                    type="button"
+                    aria-label={`Note color: ${swatch.label}`}
+                    aria-pressed={isSelected}
+                    onClick={() => onStyleChange({ fill: swatch.token }, true)}
+                    style={{ backgroundColor: swatch.token }}
+                    className={cn(
+                      "size-7 rounded-full border border-border transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none motion-reduce:hover:scale-100",
+                      isSelected &&
+                        "ring-2 ring-ring ring-offset-2 ring-offset-card",
+                    )}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Stroke / text color swatches from the app theme */}
         <section className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Stroke</p>
+          <p className="text-xs font-medium text-muted-foreground">
+            {isStickyTarget ? "Text color" : "Stroke"}
+          </p>
           <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Stroke color">
             {THEME_SWATCHES.map((swatch) => {
               const isSelected = style.stroke === swatch.token;
@@ -97,14 +133,16 @@ export function PropertiesPanel({
           </div>
         </section>
 
-        {/* Text size presets & font family (for text tool / selected text) */}
-        {isTextTarget && (
+        {/* Text size presets & font family (for text tool / selected text / sticky note) */}
+        {isFontTarget && (
           <>
             <section className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">Size</p>
               <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Text size">
                 {TEXT_SIZE_PRESETS.map((preset) => {
-                  const currentSize = activeTextFontSize ?? Math.max(16, style.strokeWidth * 4);
+                  const currentSize = isStickyTarget
+                    ? Math.max(16, style.strokeWidth * 4)
+                    : (activeTextFontSize ?? Math.max(16, style.strokeWidth * 4));
                   const isSelected = Math.abs(currentSize - preset.fontSize) < 1;
                   return (
                     <Button
@@ -174,7 +212,7 @@ export function PropertiesPanel({
         )}
 
         {/* Stroke thickness presets */}
-        {!isTextTarget && (
+        {!isFontTarget && (
           <section className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground">Width</p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Stroke width">
@@ -208,48 +246,50 @@ export function PropertiesPanel({
         )}
 
         {/* Fill mode (none / solid / soft) */}
-        <section className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Fill</p>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Fill style">
-            {FILL_OPTIONS.map((opt) => {
-              const isSelected = fillMode === opt.value;
-              return (
-                <Button
-                  key={opt.value}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!supportsFill}
-                  aria-label={`Fill: ${opt.label}`}
-                  aria-pressed={supportsFill && isSelected}
-                  onClick={() => handleFillSelect(opt.value)}
-                  className={cn(
-                    "h-8 gap-1.5 rounded-lg border px-2 text-xs font-medium transition-all duration-150 motion-reduce:transition-none",
-                    supportsFill && isSelected
-                      ? "border-primary/30 bg-primary/12 text-foreground hover:bg-primary/16"
-                      : "border-border/70 bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-3 shrink-0 rounded-sm border border-current"
-                    style={
-                      opt.value === "none"
-                        ? undefined
-                        : {
-                            backgroundColor: resolveFillForMode(
-                              opt.value,
-                              style.stroke,
-                            ) ?? undefined,
-                          }
-                    }
-                  />
-                  <span>{opt.label}</span>
-                </Button>
-              );
-            })}
-          </div>
-        </section>
+        {!isStickyTarget && (
+          <section className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Fill</p>
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Fill style">
+              {FILL_OPTIONS.map((opt) => {
+                const isSelected = fillMode === opt.value;
+                return (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={!supportsFill}
+                    aria-label={`Fill: ${opt.label}`}
+                    aria-pressed={supportsFill && isSelected}
+                    onClick={() => handleFillSelect(opt.value)}
+                    className={cn(
+                      "h-8 gap-1.5 rounded-lg border px-2 text-xs font-medium transition-all duration-150 motion-reduce:transition-none",
+                      supportsFill && isSelected
+                        ? "border-primary/30 bg-primary/12 text-foreground hover:bg-primary/16"
+                        : "border-border/70 bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-3 shrink-0 rounded-sm border border-current"
+                      style={
+                        opt.value === "none"
+                          ? undefined
+                          : {
+                              backgroundColor: resolveFillForMode(
+                                opt.value,
+                                style.stroke,
+                              ) ?? undefined,
+                            }
+                      }
+                    />
+                    <span>{opt.label}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Opacity slider */}
         <section className="space-y-2">

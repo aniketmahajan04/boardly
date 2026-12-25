@@ -19,7 +19,7 @@ export interface HandleInfo {
  * Always guarantees non-negative width and height.
  */
 export function getElementBounds(el: ElementDto): Bounds {
-  if (el.type === "rect" || el.type === "ellipse" || el.type === "text") {
+  if (el.type === "rect" || el.type === "ellipse" || el.type === "text" || el.type === "sticky") {
     const x = el.w < 0 ? el.x + el.w : el.x;
     const y = el.h < 0 ? el.y + el.h : el.y;
     return { x, y, w: Math.abs(el.w), h: Math.abs(el.h) };
@@ -207,7 +207,7 @@ export function hitTestElement(
     return outsideInner;
   }
 
-  if (el.type === "text") {
+  if (el.type === "text" || el.type === "sticky") {
     const b = getElementBounds(el);
     return px >= b.x - tolerance && px <= b.x + b.w + tolerance &&
       py >= b.y - tolerance && py <= b.y + b.h + tolerance;
@@ -263,7 +263,7 @@ export function translateElement(
   dx: number,
   dy: number,
 ): ElementDto {
-  if (el.type === "rect" || el.type === "ellipse" || el.type === "text") {
+  if (el.type === "rect" || el.type === "ellipse" || el.type === "text" || el.type === "sticky") {
     return {
       ...el,
       x: el.x + dx,
@@ -350,6 +350,16 @@ export function resizeElement(
       y: anchoredY,
       w: scaledW,
       h: scaledH,
+    };
+  }
+
+  if (startEl.type === "sticky") {
+    return {
+      ...startEl,
+      x: newX,
+      y: newY,
+      w: Math.max(100, newW),
+      h: Math.max(80, newH),
     };
   }
 

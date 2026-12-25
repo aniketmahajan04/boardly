@@ -44,6 +44,25 @@ export function getTextFontFamily(sketchy: boolean): string {
   return sketchy ? HAND_FONT_FAMILY : CLEAN_FONT_FAMILY;
 }
 
+/** Default theme-aware background token for newly placed sticky notes. */
+export const DEFAULT_STICKY_FILL = "var(--card)";
+
+/** Sticky note background swatches derived purely from the app's CSS theme variables. */
+export const STICKY_SWATCHES: readonly ThemeSwatch[] = [
+  { label: "Card", token: "var(--card)" },
+  { label: "Muted", token: "var(--muted)" },
+  { label: "Stone", token: "color-mix(in oklch, var(--chart-1) 35%, var(--card))" },
+  { label: "Slate", token: "color-mix(in oklch, var(--chart-3) 22%, var(--card))" },
+  { label: "Accent", token: "color-mix(in oklch, var(--sidebar-primary) 20%, var(--card))" },
+  { label: "Rose", token: "color-mix(in oklch, var(--destructive) 18%, var(--card))" },
+];
+
+/** Default padding inside a sticky note card in world pixels. */
+export const STICKY_PADDING = 14;
+
+/** Default width and height of a newly created sticky note in world pixels. */
+export const STICKY_DEFAULT_SIZE = { w: 180, h: 180 } as const;
+
 /** Default stroke token: automatically resolves to dark ink in light mode and light ink in dark mode. */
 export const DEFAULT_STROKE_TOKEN = "var(--foreground)";
 
@@ -371,6 +390,110 @@ function drawSketchyShape(
   }
 }
 
+/** Wraps text into lines that fit within `maxWidth` on the given canvas context. */
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string[] {
+  const result: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    if (!paragraph) {
+      result.push("");
+      continue;
+    }
+    const words = paragraph.split(" ");
+    let currentLine = "";
+    for (const word of words) {
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth || !currentLine) {
+        currentLine = candidate;
+      } else {
+        result.push(currentLine);
+        currentLine = word;
+      }
+    }
+    if (currentLine) result.push(currentLine);
+  }
+  return result;
+}
+
+/** Draws a sticky note card with theme-matched surface, border, shadow, and wrapped text. */
+function drawStickyNote(
+  ctx: CanvasRenderingContext2D,
+  rc: RoughCanvas,
+  el: ElementDto,
+  stroke: string,
+  fill: string,
+  resolveColor: (cssColor: string) => string,
+  hideText: boolean,
+): void {
+  const b = getElementBounds(el);
+  const borderColor = resolveColor(
+    "color-mix(in oklch, var(--foreground) 14%, transparent)",
+  );
+  const shadowColor = resolveColor(
+    "color-mix(in oklch, var(--foreground) 12%, transparent)",
+  );
+  const placeholderColor = resolveColor("var(--muted-foreground)");
+
+  ctx.save();
+  ctx.shadowColor = shadowColor;
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 4;
+
+  if (el.style.sketchy) {
+    rc.rectangle(b.x, b.y, Math.max(1, b.w), Math.max(1, b.h), {
+      seed: el.style.seed,
+      fill,
+      fillStyle: "solid",
+      stroke: borderColor,
+      strokeWidth: 1.5,
+      roughness: 1.1,
+      bowing: 0.9,
+    });
+  } else {
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 12);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (hideText) return;
+
+  const fontSize = Math.max(16, el.style.strokeWidth * 4);
+  const content = el.text ?? "";
+  const isEmpty = content.trim().length === 0;
+  const displayText = isEmpty ? "Double-click to write..." : content;
+  const maxWidth = Math.max(24, b.w - STICKY_PADDING * 2);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(b.x + STICKY_PADDING, b.y + STICKY_PADDING, maxWidth, Math.max(0, b.h - STICKY_PADDING * 2));
+  ctx.clip();
+
+  ctx.font = `${fontSize}px ${getTextFontFamily(el.style.sketchy)}`;
+  ctx.textBaseline = "top";
+  ctx.fillStyle = isEmpty ? placeholderColor : stroke;
+  if (isEmpty) ctx.globalAlpha *= 0.65;
+
+  const lines = wrapTextLines(ctx, displayText, maxWidth);
+  lines.forEach((line, index) => {
+    ctx.fillText(
+      line,
+      b.x + STICKY_PADDING,
+      b.y + STICKY_PADDING + index * fontSize * TEXT_LINE_HEIGHT,
+    );
+  });
+  ctx.restore();
+}
+
 /**
  * Pure renderer for a single element (skips deleted tombstones).
  * Assumes the caller has already applied the world-space viewport transform on `ctx`.
@@ -381,6 +504,7 @@ export function drawElement(
   el: ElementDto,
   resolveColor: (cssColor: string) => string,
   dimmedForEraser = false,
+  hideText = false,
 ): void {
   if (el.deleted) return;
 
@@ -390,7 +514,17 @@ export function drawElement(
   ctx.save();
   ctx.globalAlpha *= Math.max(0, Math.min(1, el.style.opacity)) * (dimmedForEraser ? 0.35 : 1);
 
-  if (el.type === "text") {
+  if (el.type === "sticky") {
+    drawStickyNote(
+      ctx,
+      rc,
+      el,
+      stroke,
+      fill ?? resolveColor(DEFAULT_STICKY_FILL),
+      resolveColor,
+      hideText,
+    );
+  } else if (el.type === "text") {
     const lines = (el.text ?? "").split("\n");
     const fontSize = getTextFontSize(el);
     ctx.fillStyle = stroke;
@@ -468,6 +602,7 @@ export function renderCanvasScene(params: {
   viewport: Viewport;
   elements: readonly ElementDto[];
   selectedId: string | null;
+  editingElementId?: string | null;
   eraserHoverId: string | null;
   themeColors: ThemeCanvasColors;
   resolveColor: (cssColor: string) => string;
@@ -481,6 +616,7 @@ export function renderCanvasScene(params: {
     viewport,
     elements,
     selectedId,
+    editingElementId = null,
     eraserHoverId,
     themeColors,
     resolveColor,
@@ -500,7 +636,14 @@ export function renderCanvasScene(params: {
 
   for (const el of elements) {
     if (el.deleted) continue;
-    drawElement(ctx, rc, el, resolveColor, el.id === eraserHoverId);
+    drawElement(
+      ctx,
+      rc,
+      el,
+      resolveColor,
+      el.id === eraserHoverId,
+      el.id === editingElementId,
+    );
     if (el.id === selectedId) {
       selectedElement = el;
     }
