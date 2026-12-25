@@ -2,6 +2,9 @@ import { cn } from "cn";
 import { Button } from "../../components/ui/button";
 import { Slider } from "../../components/ui/slider";
 import {
+  CLEAN_FONT_FAMILY,
+  HAND_FONT_FAMILY,
+  TEXT_SIZE_PRESETS,
   getFillMode,
   resolveFillForMode,
   THEME_SWATCHES,
@@ -24,6 +27,8 @@ interface PropertiesPanelProps {
   visible: boolean;
   style: Omit<ElementStyle, "seed">;
   supportsFill: boolean;
+  isTextTarget: boolean;
+  activeTextFontSize?: number;
   onStyleChange: (patch: Partial<ElementStyle>, done: boolean) => void;
 }
 
@@ -35,6 +40,8 @@ export function PropertiesPanel({
   visible,
   style,
   supportsFill,
+  isTextTarget,
+  activeTextFontSize,
   onStyleChange,
 }: PropertiesPanelProps) {
   const fillMode = getFillMode(style.fill);
@@ -90,37 +97,115 @@ export function PropertiesPanel({
           </div>
         </section>
 
-        {/* Stroke thickness presets */}
-        <section className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Width</p>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Stroke width">
-            {STROKE_WIDTH_OPTIONS.map((opt) => {
-              const isSelected = style.strokeWidth === opt.value;
-              return (
+        {/* Text size presets & font family (for text tool / selected text) */}
+        {isTextTarget && (
+          <>
+            <section className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">Size</p>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Text size">
+                {TEXT_SIZE_PRESETS.map((preset) => {
+                  const currentSize = activeTextFontSize ?? Math.max(16, style.strokeWidth * 4);
+                  const isSelected = Math.abs(currentSize - preset.fontSize) < 1;
+                  return (
+                    <Button
+                      key={preset.label}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={preset.ariaLabel}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        onStyleChange({ strokeWidth: preset.strokeWidth }, true)
+                      }
+                      className={cn(
+                        "h-8 rounded-lg border text-xs font-semibold transition-all duration-150 motion-reduce:transition-none",
+                        isSelected
+                          ? "border-primary/30 bg-primary/12 text-foreground hover:bg-primary/16"
+                          : "border-border/70 bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                      )}
+                    >
+                      {preset.label}
+                    </Button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">Font</p>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Text font">
                 <Button
-                  key={opt.value}
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={opt.label}
-                  aria-pressed={isSelected}
-                  onClick={() => onStyleChange({ strokeWidth: opt.value }, true)}
+                  aria-label="Clean font"
+                  aria-pressed={!style.sketchy}
+                  onClick={() => onStyleChange({ sketchy: false }, true)}
+                  style={{ fontFamily: CLEAN_FONT_FAMILY }}
                   className={cn(
-                    "h-8 rounded-lg border transition-all duration-150 motion-reduce:transition-none",
-                    isSelected
+                    "h-8 rounded-lg border text-xs font-medium transition-all duration-150 motion-reduce:transition-none",
+                    !style.sketchy
                       ? "border-primary/30 bg-primary/12 text-foreground hover:bg-primary/16"
                       : "border-border/70 bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn("w-5 rounded-full bg-current", opt.barHeightClass)}
-                  />
+                  Clean
                 </Button>
-              );
-            })}
-          </div>
-        </section>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Handwritten font"
+                  aria-pressed={style.sketchy}
+                  onClick={() => onStyleChange({ sketchy: true }, true)}
+                  style={{ fontFamily: HAND_FONT_FAMILY }}
+                  className={cn(
+                    "h-8 rounded-lg border text-base font-medium leading-none transition-all duration-150 motion-reduce:transition-none",
+                    style.sketchy
+                      ? "border-primary/30 bg-primary/12 text-foreground hover:bg-primary/16"
+                      : "border-border/70 bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                  )}
+                >
+                  Hand
+                </Button>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* Stroke thickness presets */}
+        {!isTextTarget && (
+          <section className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Width</p>
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Stroke width">
+              {STROKE_WIDTH_OPTIONS.map((opt) => {
+                const isSelected = style.strokeWidth === opt.value;
+                return (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={opt.label}
+                    aria-pressed={isSelected}
+                    onClick={() => onStyleChange({ strokeWidth: opt.value }, true)}
+                    className={cn(
+                      "h-8 rounded-lg border transition-all duration-150 motion-reduce:transition-none",
+                      isSelected
+                        ? "border-primary/30 bg-primary/12 text-foreground hover:bg-primary/16"
+                        : "border-border/70 bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn("w-5 rounded-full bg-current", opt.barHeightClass)}
+                    />
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Fill mode (none / solid / soft) */}
         <section className="space-y-2">

@@ -18,7 +18,10 @@ import {
 } from "./hooks/useCanvasInteraction";
 import {
   DEFAULT_STROKE_TOKEN,
+  TEXT_LINE_HEIGHT,
   createColorResolver,
+  getTextFontFamily,
+  getTextFontSize,
   readThemeCanvasColors,
   renderCanvasScene,
   resolveFillForMode,
@@ -369,7 +372,13 @@ export function Canvas({
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", refreshTheme);
 
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) requestRedraw();
+    });
+
     return () => {
+      active = false;
       mo.disconnect();
       media.removeEventListener("change", refreshTheme);
     };
@@ -428,7 +437,7 @@ export function Canvas({
       ...textEditor,
       text,
       w: Math.max(...lines.map((line) => line.length), 1) * fontSize * 0.62,
-      h: lines.length * fontSize * 1.25,
+      h: lines.length * fontSize * TEXT_LINE_HEIGHT,
     };
     draftRef.current = updated;
     setTextEditor(updated);
@@ -482,6 +491,18 @@ export function Canvas({
     }
     : activeStyle;
 
+  const isTextTarget =
+    tool === "text" ||
+    Boolean(textEditor) ||
+    selectedElement?.type === "text";
+
+  const activeTextFontSize =
+    selectedElement?.type === "text"
+      ? getTextFontSize(selectedElement)
+      : textEditor
+        ? getTextFontSize(textEditor)
+        : undefined;
+
   const supportsFill =
     tool === "rect" ||
     tool === "ellipse" ||
@@ -524,6 +545,14 @@ export function Canvas({
         version: current.version + 1,
         updatedAt: Date.now(),
       };
+
+      // Update text box bounds immediately when a SM / MD / XL size preset is chosen.
+      if (current.type === "text" && patch.strokeWidth !== undefined) {
+        const fontSize = Math.max(16, patch.strokeWidth * 4);
+        const lines = (current.text ?? "").split("\n");
+        updated.w = Math.max(...lines.map((line) => line.length), 1) * fontSize * 0.62;
+        updated.h = lines.length * fontSize * TEXT_LINE_HEIGHT;
+      }
 
       if (done) {
         pendingCommitsRef.current.set(updated.id, updated);
@@ -615,9 +644,9 @@ export function Canvas({
               height: Math.max(32, textEditor.h * viewport.zoom + 4),
               color: textEditor.style.stroke,
               caretColor: textEditor.style.stroke,
-              fontSize: `${Math.max(16, textEditor.style.strokeWidth * 4) * viewport.zoom}px`,
-              lineHeight: 1.25,
-              fontFamily: "sans-serif",
+              fontSize: `${getTextFontSize(textEditor) * viewport.zoom}px`,
+              lineHeight: TEXT_LINE_HEIGHT,
+              fontFamily: getTextFontFamily(textEditor.style.sketchy),
               whiteSpace: "pre",
             }}
           />
@@ -635,6 +664,8 @@ export function Canvas({
           visible={panelVisible}
           style={panelStyle}
           supportsFill={supportsFill}
+          isTextTarget={isTextTarget}
+          activeTextFontSize={activeTextFontSize}
           onStyleChange={applyStylePatch}
         />
 

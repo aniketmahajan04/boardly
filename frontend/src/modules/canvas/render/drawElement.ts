@@ -14,6 +14,36 @@ import type {
   Viewport,
 } from "../types";
 
+/** Clean sans-serif font stack used for standard text elements. */
+export const CLEAN_FONT_FAMILY = '"Geist Variable", sans-serif';
+
+/** Handwritten font stack used when a text element has sketchy style enabled. */
+export const HAND_FONT_FAMILY = '"Caveat", "Segoe Print", "Bradley Hand", cursive';
+
+/** Text size presets mapped onto `style.strokeWidth` (fontSize = strokeWidth * 4). */
+export const TEXT_SIZE_PRESETS = [
+  { label: "SM", ariaLabel: "Small text", strokeWidth: 4, fontSize: 16 },
+  { label: "MD", ariaLabel: "Medium text", strokeWidth: 6, fontSize: 24 },
+  { label: "XL", ariaLabel: "Extra large text", strokeWidth: 10, fontSize: 40 },
+] as const;
+
+/** Line height multiplier shared between canvas text rendering and the textarea editor. */
+export const TEXT_LINE_HEIGHT = 1.25;
+
+/** Computes the rendered font size of a text element from its box height or strokeWidth. */
+export function getTextFontSize(el: ElementDto): number {
+  const lineCount = Math.max(1, (el.text ?? "").split("\n").length);
+  if (el.h > 0) {
+    return Math.max(8, el.h / (lineCount * TEXT_LINE_HEIGHT));
+  }
+  return Math.max(16, el.style.strokeWidth * 4);
+}
+
+/** Returns the font family string for a text element based on its style. */
+export function getTextFontFamily(sketchy: boolean): string {
+  return sketchy ? HAND_FONT_FAMILY : CLEAN_FONT_FAMILY;
+}
+
 /** Default stroke token: automatically resolves to dark ink in light mode and light ink in dark mode. */
 export const DEFAULT_STROKE_TOKEN = "var(--foreground)";
 
@@ -362,17 +392,12 @@ export function drawElement(
 
   if (el.type === "text") {
     const lines = (el.text ?? "").split("\n");
-    const lineCount = Math.max(1, lines.length);
-    // Derive font size from the element height so dragging resize handles scales the text.
-    const fontSize =
-      el.h > 0
-        ? Math.max(8, el.h / (lineCount * 1.25))
-        : Math.max(16, el.style.strokeWidth * 4);
+    const fontSize = getTextFontSize(el);
     ctx.fillStyle = stroke;
-    ctx.font = `${fontSize}px sans-serif`;
+    ctx.font = `${fontSize}px ${getTextFontFamily(el.style.sketchy)}`;
     ctx.textBaseline = "top";
     lines.forEach((line, index) => {
-      ctx.fillText(line, el.x, el.y + index * fontSize * 1.25);
+      ctx.fillText(line, el.x, el.y + index * fontSize * TEXT_LINE_HEIGHT);
     });
   } else if (el.type === "pencil") {
     drawPencilStroke(ctx, el.points, stroke, el.style.strokeWidth, el.style.sketchy);
