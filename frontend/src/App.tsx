@@ -130,7 +130,7 @@ function Home() {
         <main>
           <section className="relative overflow-hidden px-5 pb-12 pt-10 text-center sm:px-10 sm:pb-16 sm:pt-14 lg:pt-16">
             <div
-              className="pointer-events-none absolute inset-x-0 top-[220px] h-[330px] opacity-35 sm:top-[230px]"
+              className="pointer-events-none absolute inset-x-0 top-[180px] h-[340px] opacity-30 sm:top-[190px] sm:h-[420px]"
               aria-hidden
             >
               <MovingLine />

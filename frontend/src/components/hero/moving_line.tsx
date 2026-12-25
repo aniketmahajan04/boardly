@@ -1,61 +1,36 @@
-const TEXT =
-  "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -";
-
+/**
+ * Decorative animated dashed curve rendered behind the landing page hero.
+ * Uses a single SVG path with a CSS stroke-dashoffset animation so it stays
+ * smooth across screen sizes and respects prefers-reduced-motion.
+ */
 export const MovingLine = () => {
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      <div className="absolute left-0 top-1/2 w-full -translate-y-[40%]">
-        <svg
-          viewBox="0 0 2100 650"
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      <svg
+        viewBox="0 0 2100 650"
+        fill="none"
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
+        className="h-full w-full text-foreground"
+      >
+        <path
           fill="none"
-          className="h-auto w-[1800px] scale-150 text-foreground"
-        >
-          <path
-            id="combined-curve"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeDasharray="8 10"
-            strokeLinecap="round"
-            d="
-      M0.597656 50.924805
-      C17.4612 143.2965 61.94 299.86 398.60 360.27
-      C594.00 395.31 772.77 285.92 668.74 149.27
-      C564.71 12.62 340.74 270.96 667.04 470.42
-      C719.69 506.55 817.468 561.26 1046.43 565.235
-
-      C1200 565 1380 540 1562 490.064
-      C1747 431.323 1919 444.531 2066 453.220
-    "
-          >
-            <animate
-              attributeName="stroke-dashoffset"
-              from="0"
-              to="-18"
-              dur="1s"
-              repeatCount="indefinite"
-            />
-          </path>
-          <text className="text-[15px]">
-            <textPath
-              id="marquee-text-first"
-              href="#combined-curve"
-              startOffset="100%"
-              className="fill-current font-normal opacity-40 [baseline-shift:-20%]"
-            >
-              {TEXT}
-
-              <animate
-                attributeName="startOffset"
-                from="100%"
-                to="-100%"
-                dur="30s"
-                repeatCount="indefinite"
-              />
-            </textPath>
-          </text>
-        </svg>
-      </div>
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeDasharray="10 14"
+          strokeLinecap="round"
+          className="animate-dash-flow motion-reduce:animate-none"
+          d="
+            M-40 90
+            C60 190 120 320 420 370
+            C615 402 780 295 676 158
+            C572 22 348 278 672 478
+            C740 520 855 568 1060 568
+            C1230 568 1405 538 1580 486
+            C1765 428 1940 442 2140 456
+          "
+        />
+      </svg>
     </div>
   );
 };
