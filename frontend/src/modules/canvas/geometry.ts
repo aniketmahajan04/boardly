@@ -19,7 +19,7 @@ export interface HandleInfo {
  * Always guarantees non-negative width and height.
  */
 export function getElementBounds(el: ElementDto): Bounds {
-  if (el.type === "rect" || el.type === "ellipse" || el.type === "text" || el.type === "sticky") {
+  if (el.type === "rect" || el.type === "ellipse" || el.type === "triangle" || el.type === "text" || el.type === "sticky") {
     const x = el.w < 0 ? el.x + el.w : el.x;
     const y = el.h < 0 ? el.y + el.h : el.y;
     return { x, y, w: Math.abs(el.w), h: Math.abs(el.h) };
@@ -207,6 +207,31 @@ export function hitTestElement(
     return outsideInner;
   }
 
+  if (el.type === "triangle") {
+    const b = getElementBounds(el);
+    const a: Pt = [b.x + b.w / 2, b.y];
+    const c: Pt = [b.x + b.w, b.y + b.h];
+    const d: Pt = [b.x, b.y + b.h];
+
+    const nearEdge =
+      distanceToSegment(point, a, c) <= tolerance ||
+      distanceToSegment(point, c, d) <= tolerance ||
+      distanceToSegment(point, d, a) <= tolerance;
+
+    if (nearEdge) return true;
+    if (el.style.fill === null) return false;
+
+    // Barycentric / cross-product sign test for clicks inside a filled triangle.
+    const sign = (p1: Pt, p2: Pt, p3: Pt) =>
+      (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1]);
+    const s1 = sign(point, a, c);
+    const s2 = sign(point, c, d);
+    const s3 = sign(point, d, a);
+    const hasNeg = s1 < 0 || s2 < 0 || s3 < 0;
+    const hasPos = s1 > 0 || s2 > 0 || s3 > 0;
+    return !(hasNeg && hasPos);
+  }
+
   if (el.type === "text" || el.type === "sticky") {
     const b = getElementBounds(el);
     return px >= b.x - tolerance && px <= b.x + b.w + tolerance &&
@@ -263,7 +288,7 @@ export function translateElement(
   dx: number,
   dy: number,
 ): ElementDto {
-  if (el.type === "rect" || el.type === "ellipse" || el.type === "text" || el.type === "sticky") {
+  if (el.type === "rect" || el.type === "ellipse" || el.type === "triangle" || el.type === "text" || el.type === "sticky") {
     return {
       ...el,
       x: el.x + dx,
@@ -307,7 +332,12 @@ export function resizeElement(
   const flipX = (hasW || hasE) && rawRight < rawLeft;
   const flipY = (hasN || hasS) && rawBottom < rawTop;
 
-  const minBoxSize = startEl.type === "rect" || startEl.type === "ellipse" ? 1 : 0;
+  const minBoxSize =
+    startEl.type === "rect" ||
+    startEl.type === "ellipse" ||
+    startEl.type === "triangle"
+      ? 1
+      : 0;
   const newX = Math.min(rawLeft, rawRight);
   const newY = Math.min(rawTop, rawBottom);
   const newW = Math.max(minBoxSize, Math.abs(rawRight - rawLeft));
@@ -363,7 +393,7 @@ export function resizeElement(
     };
   }
 
-  if (startEl.type === "rect" || startEl.type === "ellipse") {
+  if (startEl.type === "rect" || startEl.type === "ellipse" || startEl.type === "triangle") {
     return {
       ...startEl,
       x: newX,

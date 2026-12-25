@@ -332,6 +332,21 @@ function drawCleanShape(
     return;
   }
 
+  if (el.type === "triangle") {
+    if (b.w < 0.2 && b.h < 0.2) return;
+    ctx.beginPath();
+    ctx.moveTo(b.x + b.w / 2, b.y);
+    ctx.lineTo(b.x + b.w, b.y + b.h);
+    ctx.lineTo(b.x, b.y + b.h);
+    ctx.closePath();
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.stroke();
+    return;
+  }
+
   if (el.type === "line" && el.points.length >= 2) {
     ctx.beginPath();
     ctx.moveTo(el.points[0][0], el.points[0][1]);
@@ -372,6 +387,19 @@ function drawSketchyShape(
       b.y + b.h / 2,
       Math.max(1, b.w),
       Math.max(1, b.h),
+      options,
+    );
+    return;
+  }
+
+  if (el.type === "triangle") {
+    if (b.w < 0.5 && b.h < 0.5) return;
+    rc.polygon(
+      [
+        [b.x + b.w / 2, b.y],
+        [b.x + b.w, b.y + b.h],
+        [b.x, b.y + b.h],
+      ],
       options,
     );
     return;

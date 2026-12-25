@@ -166,6 +166,19 @@ export function Minimap({
         ctx.strokeStyle = resolver.resolve(el.style.stroke);
         ctx.lineWidth = 1.1;
         ctx.stroke();
+      } else if (el.type === "triangle") {
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        if (el.style.fill) {
+          ctx.fillStyle = resolver.resolve(el.style.fill);
+          ctx.fill();
+        }
+        ctx.strokeStyle = resolver.resolve(el.style.stroke);
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
       } else if (el.type === "line" || el.type === "pencil") {
         if (el.points.length >= 2) {
           ctx.beginPath();

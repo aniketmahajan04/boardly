@@ -596,8 +596,10 @@ export function Canvas({
   const supportsFill =
     tool === "rect" ||
     tool === "ellipse" ||
+    tool === "triangle" ||
     selectedElement?.type === "rect" ||
-    selectedElement?.type === "ellipse";
+    selectedElement?.type === "ellipse" ||
+    selectedElement?.type === "triangle";
 
   const applyStylePatch = useCallback(
     (patch: Partial<ElementStyle>, done: boolean) => {

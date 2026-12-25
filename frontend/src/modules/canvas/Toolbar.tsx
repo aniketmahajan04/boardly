@@ -9,6 +9,7 @@ import {
   Signature,
   Slash,
   Square,
+  Triangle,
 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "../../components/ui/button";
@@ -33,6 +34,7 @@ const SELECT_TOOLS: readonly ToolItem[] = [
 const SHAPE_TOOLS: readonly ToolItem[] = [
   { id: "rect", label: "Rectangle", shortcut: "R", icon: Square },
   { id: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
+  { id: "triangle", label: "Triangle", shortcut: "G", icon: Triangle },
   { id: "line", label: "Line", shortcut: "L", icon: Slash },
 ];
 
@@ -46,6 +48,7 @@ export const TOOL_CURSOR_CLASS: Record<ToolType, string> = {
   select: "cursor-default",
   rect: "cursor-crosshair",
   ellipse: "cursor-crosshair",
+  triangle: "cursor-crosshair",
   line: "cursor-crosshair",
   pencil: "cursor-crosshair",
   text: "cursor-text",

@@ -397,6 +397,9 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
         case "o":
           latestRef.current.setTool("ellipse");
           break;
+        case "g":
+          latestRef.current.setTool("triangle");
+          break;
         case "l":
           latestRef.current.setTool("line");
           break;
@@ -610,8 +613,14 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     const draft: ElementDto = {
       id: crypto.randomUUID(),
       type: curTool,
-      x: curTool === "rect" || curTool === "ellipse" ? worldPt[0] : 0,
-      y: curTool === "rect" || curTool === "ellipse" ? worldPt[1] : 0,
+      x:
+        curTool === "rect" || curTool === "ellipse" || curTool === "triangle"
+          ? worldPt[0]
+          : 0,
+      y:
+        curTool === "rect" || curTool === "ellipse" || curTool === "triangle"
+          ? worldPt[1]
+          : 0,
       w: 0,
       h: 0,
       points:
@@ -736,7 +745,11 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
       const draft = draftRef.current;
       let nextDraft: ElementDto = draft;
 
-      if (draft.type === "rect" || draft.type === "ellipse") {
+      if (
+        draft.type === "rect" ||
+        draft.type === "ellipse" ||
+        draft.type === "triangle"
+      ) {
         let dx = worldPt[0] - mode.anchorWorld[0];
         let dy = worldPt[1] - mode.anchorWorld[1];
         if (e.shiftKey) {
