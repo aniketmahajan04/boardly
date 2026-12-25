@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import rough from "roughjs";
 import {
   findTopElementAt,
@@ -85,6 +85,9 @@ interface UseCanvasInteractionParams {
   viewport: Viewport;
   setViewport: React.Dispatch<React.SetStateAction<Viewport>>;
   onElementCommit: (el: ElementDto, done: boolean) => void;
+  onTextStart: (element: ElementDto) => void;
+  isEditingText: boolean;
+  onTextFinish: () => void;
   onUndo: () => void;
   onRedo: () => void;
   recordLocalHistory: (before: ElementDto | null, after: ElementDto) => void;
@@ -113,6 +116,9 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     viewport,
     setViewport,
     onElementCommit,
+    onTextStart,
+    isEditingText,
+    onTextFinish,
     onUndo,
     onRedo,
     recordLocalHistory,
@@ -141,6 +147,9 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     viewport,
     readOnly,
     onElementCommit,
+    onTextStart,
+    isEditingText,
+    onTextFinish,
     onUndo,
     onRedo,
     recordLocalHistory,
@@ -150,7 +159,7 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     syncStyleFromElement,
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestRef.current = {
       elements,
       tool,
@@ -159,6 +168,9 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
       viewport,
       readOnly,
       onElementCommit,
+      onTextStart,
+      isEditingText,
+      onTextFinish,
       onUndo,
       onRedo,
       recordLocalHistory,
@@ -214,6 +226,8 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
           requestRedraw();
         }
         onCursorChange('url("/cursors/eraser.svg") 4 20, crosshair');
+      } else if (curTool === "text" && !ro) {
+        onCursorChange("text");
       } else {
         onCursorChange(curTool === "select" ? "default" : "crosshair");
       }
@@ -385,6 +399,9 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
         case "p":
           latestRef.current.setTool("pencil");
           break;
+        case "t":
+          latestRef.current.setTool("text");
+          break;
         case "e":
           latestRef.current.setTool("eraser");
           break;
@@ -440,13 +457,12 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = e.currentTarget;
-    canvas.setPointerCapture(e.pointerId);
-
     const screenPt = getLocalScreenPoint(e);
     activePointersRef.current.set(e.pointerId, screenPt);
 
     // Two active pointers initiate touch pinch-to-zoom and cancel any single-finger draft.
     if (activePointersRef.current.size === 2) {
+      canvas.setPointerCapture(e.pointerId);
       const [p1, p2] = Array.from(activePointersRef.current.values());
       const dist = Math.max(1, Math.hypot(p2[0] - p1[0], p2[1] - p1[1]));
       const mid: Pt = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
@@ -464,6 +480,7 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
     // Middle mouse button or Space + primary drag pans the viewport.
     if (e.button === 1 || (e.button === 0 && spacePressedRef.current)) {
       e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
       modeRef.current = {
         kind: "panning",
         startScreen: screenPt,
@@ -479,6 +496,40 @@ export function useCanvasInteraction(params: UseCanvasInteractionParams) {
       latestRef.current;
     const worldPt = screenToWorld(screenPt[0], screenPt[1], curVp);
     const working = getWorkingElements();
+
+    // Open text editor without capturing the pointer or letting the canvas steal focus back.
+    if (!ro && curTool === "text") {
+      e.preventDefault();
+      // If a text box is already open, clicking the canvas finishes writing and deselects the tool.
+      if (latestRef.current.isEditingText) {
+        latestRef.current.onTextFinish();
+        return;
+      }
+      const style: ElementStyle = {
+        ...latestRef.current.activeStyle,
+        seed: rough.newSeed(),
+      };
+      const fontSize = Math.max(16, style.strokeWidth * 4);
+      const element: ElementDto = {
+        id: crypto.randomUUID(),
+        type: "text",
+        x: worldPt[0],
+        y: worldPt[1],
+        w: fontSize,
+        h: fontSize * 1.25,
+        points: [],
+        text: "",
+        style,
+        version: 0,
+        updatedAt: Date.now(),
+        deleted: false,
+      };
+      latestRef.current.onTextStart(element);
+      requestRedraw();
+      return;
+    }
+
+    canvas.setPointerCapture(e.pointerId);
 
     if (ro) {
       const hit = findTopElementAt(working, worldPt, curVp.zoom);

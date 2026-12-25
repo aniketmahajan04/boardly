@@ -2,7 +2,7 @@
 export type Pt = [number, number];
 
 /** The shape kinds supported by the whiteboard data model. */
-export type ElementType = "rect" | "ellipse" | "line" | "pencil";
+export type ElementType = "rect" | "ellipse" | "line" | "pencil" | "text";
 
 /** Visual style properties stored on every whiteboard element. */
 export interface ElementStyle {
@@ -29,6 +29,8 @@ export interface ElementDto {
   w: number;
   h: number;
   points: Pt[];
+  /** Text content for text elements; omitted for all other element types. */
+  text?: string;
   style: ElementStyle;
   version: number;
   updatedAt: number;
@@ -36,7 +38,7 @@ export interface ElementDto {
 }
 
 /** Active tool selected in the floating top toolbar. */
-export type ToolType = "select" | "rect" | "ellipse" | "line" | "pencil" | "eraser";
+export type ToolType = "select" | "rect" | "ellipse" | "line" | "pencil" | "text" | "eraser";
 
 /** Fill modes exposed in the properties panel. */
 export type FillMode = "none" | "solid" | "soft";

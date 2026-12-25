@@ -63,6 +63,7 @@ export function Canvas({
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef<ElementDto | null>(null);
   const pendingCommitsRef = useRef<Map<string, ElementDto>>(new Map());
   const eraserHoverIdRef = useRef<string | null>(null);
@@ -80,6 +81,7 @@ export function Canvas({
 
   const [tool, setTool] = useState<ToolType>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [textEditor, setTextEditor] = useState<ElementDto | null>(null);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [activeStyle, setActiveStyle] =
     useState<Omit<ElementStyle, "seed">>(DEFAULT_STYLE);
@@ -100,6 +102,8 @@ export function Canvas({
       setCursor("default");
     } else if (tool === "eraser") {
       setCursor('url("/cursors/eraser.png") 4 20, crosshair');
+    } else if (tool === "text") {
+      setCursor("text");
     } else {
       setCursor(tool === "select" ? "default" : "crosshair");
     }
@@ -280,13 +284,13 @@ export function Canvas({
       heightCss: height,
       dpr,
       viewport,
-      elements: scene,
+      elements: textEditor ? scene.filter((el) => el.id !== textEditor.id) : scene,
       selectedId,
       eraserHoverId: eraserHoverIdRef.current,
       themeColors: themeColorsRef.current,
       resolveColor: colorResolverRef.current.resolve,
     });
-  }, [elements, selectedId, viewport]);
+  }, [elements, selectedId, textEditor, viewport]);
 
   // Keep the animation loop stable while always painting the latest scene.
   useEffect(() => {
@@ -383,6 +387,28 @@ export function Canvas({
     viewport,
     setViewport,
     onElementCommit,
+    isEditingText: Boolean(textEditor),
+    onTextFinish: () => finishTextEditor(true),
+    onTextStart: (element) => {
+      // Commit any existing non-empty text editor before opening a new one.
+      if (textEditor) {
+        const previous = draftRef.current?.id === textEditor.id
+          ? draftRef.current
+          : textEditor;
+        if (previous.text?.trim()) {
+          const committed: ElementDto = {
+            ...previous,
+            version: 1,
+            updatedAt: Date.now(),
+          };
+          pendingCommitsRef.current.set(committed.id, committed);
+          recordLocalHistory(null, committed);
+          onElementCommit(committed, true);
+        }
+      }
+      draftRef.current = element;
+      setTextEditor(element);
+    },
     onUndo: handleUndo,
     onRedo: handleRedo,
     recordLocalHistory,
@@ -393,6 +419,47 @@ export function Canvas({
     requestRedraw,
     onCursorChange: setCursor,
   });
+
+  const updateTextEditor = (text: string) => {
+    if (!textEditor) return;
+    const fontSize = Math.max(16, textEditor.style.strokeWidth * 4);
+    const lines = text.split("\n");
+    const updated: ElementDto = {
+      ...textEditor,
+      text,
+      w: Math.max(...lines.map((line) => line.length), 1) * fontSize * 0.62,
+      h: lines.length * fontSize * 1.25,
+    };
+    draftRef.current = updated;
+    setTextEditor(updated);
+    requestRedraw();
+  };
+
+  const finishTextEditor = (commit: boolean) => {
+    if (!textEditor) return;
+    const edited = draftRef.current?.id === textEditor.id
+      ? draftRef.current
+      : textEditor;
+    draftRef.current = null;
+    setTextEditor(null);
+    if (commit && edited.text?.trim()) {
+      const finalElement: ElementDto = {
+        ...edited,
+        version: 1,
+        updatedAt: Date.now(),
+      };
+      pendingCommitsRef.current.set(finalElement.id, finalElement);
+      recordLocalHistory(null, finalElement);
+      onElementCommit(finalElement, true);
+      setSelectedId(finalElement.id);
+    }
+    setTool("select");
+    requestRedraw();
+  };
+
+  useLayoutEffect(() => {
+    if (textEditor) textInputRef.current?.focus();
+  }, [textEditor?.id]);
 
   const selectedElement = useMemo(() => {
     if (!selectedId) return null;
@@ -524,6 +591,37 @@ export function Canvas({
           onPointerUp={interaction.onPointerUp}
           onPointerCancel={interaction.onPointerCancel}
         />
+
+        {textEditor && (
+          <textarea
+            ref={textInputRef}
+            aria-label="Text element"
+            onPointerDown={(event) => event.stopPropagation()}
+            value={textEditor.text ?? ""}
+            onChange={(event) => updateTextEditor(event.target.value)}
+            onBlur={() => finishTextEditor(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                finishTextEditor(false);
+              }
+            }}
+            className="absolute z-10 resize-none overflow-hidden border border-primary/50 bg-transparent p-0 outline-none"
+            style={{
+              left: viewport.x + textEditor.x * viewport.zoom,
+              top: viewport.y + textEditor.y * viewport.zoom,
+              width: Math.max(80, textEditor.w * viewport.zoom + 4),
+              height: Math.max(32, textEditor.h * viewport.zoom + 4),
+              color: textEditor.style.stroke,
+              caretColor: textEditor.style.stroke,
+              fontSize: `${Math.max(16, textEditor.style.strokeWidth * 4) * viewport.zoom}px`,
+              lineHeight: 1.25,
+              fontFamily: "sans-serif",
+              whiteSpace: "pre",
+            }}
+          />
+        )}
 
         <Toolbar
           tool={tool}

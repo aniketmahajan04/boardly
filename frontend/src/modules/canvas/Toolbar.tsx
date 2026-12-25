@@ -4,6 +4,7 @@ import {
   Eraser,
   MousePointer2,
   Pencil,
+  Type,
   Signature,
   Slash,
   Square,
@@ -36,6 +37,7 @@ const SHAPE_TOOLS: readonly ToolItem[] = [
 
 const FREEHAND_TOOLS: readonly ToolItem[] = [
   { id: "pencil", label: "Pencil", shortcut: "P", icon: Pencil },
+  { id: "text", label: "Text", shortcut: "T", icon: Type },
   { id: "eraser", label: "Eraser", shortcut: "E", icon: Eraser },
 ];
 
@@ -45,6 +47,7 @@ export const TOOL_CURSOR_CLASS: Record<ToolType, string> = {
   ellipse: "cursor-crosshair",
   line: "cursor-crosshair",
   pencil: "cursor-crosshair",
+  text: "cursor-text",
   eraser: "cursor-eraser",
 };
 

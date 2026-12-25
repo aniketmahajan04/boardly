@@ -31,7 +31,7 @@ public class LwwMergeService {
                     winner = current;
                 } else if (candidate.deleted()) {
                     winner = new ElementDto(candidate.id(), candidate.type(), candidate.x(), candidate.y(),
-                            candidate.w(), candidate.h(), candidate.points(), candidate.style(),
+                            candidate.w(), candidate.h(), candidate.points(), candidate.text(), candidate.style(),
                             Math.max(candidate.version(), current == null ? candidate.version() : current.version() + 1),
                             Math.max(candidate.updatedAt(), System.currentTimeMillis()), true);
                 }

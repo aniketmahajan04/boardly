@@ -360,7 +360,21 @@ export function drawElement(
   ctx.save();
   ctx.globalAlpha *= Math.max(0, Math.min(1, el.style.opacity)) * (dimmedForEraser ? 0.35 : 1);
 
-  if (el.type === "pencil") {
+  if (el.type === "text") {
+    const lines = (el.text ?? "").split("\n");
+    const lineCount = Math.max(1, lines.length);
+    // Derive font size from the element height so dragging resize handles scales the text.
+    const fontSize =
+      el.h > 0
+        ? Math.max(8, el.h / (lineCount * 1.25))
+        : Math.max(16, el.style.strokeWidth * 4);
+    ctx.fillStyle = stroke;
+    ctx.font = `${fontSize}px sans-serif`;
+    ctx.textBaseline = "top";
+    lines.forEach((line, index) => {
+      ctx.fillText(line, el.x, el.y + index * fontSize * 1.25);
+    });
+  } else if (el.type === "pencil") {
     drawPencilStroke(ctx, el.points, stroke, el.style.strokeWidth, el.style.sketchy);
   } else if (el.style.sketchy) {
     drawSketchyShape(rc, el, stroke, fill);

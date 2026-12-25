@@ -19,7 +19,7 @@ export interface HandleInfo {
  * Always guarantees non-negative width and height.
  */
 export function getElementBounds(el: ElementDto): Bounds {
-  if (el.type === "rect" || el.type === "ellipse") {
+  if (el.type === "rect" || el.type === "ellipse" || el.type === "text") {
     const x = el.w < 0 ? el.x + el.w : el.x;
     const y = el.h < 0 ? el.y + el.h : el.y;
     return { x, y, w: Math.abs(el.w), h: Math.abs(el.h) };
@@ -207,6 +207,12 @@ export function hitTestElement(
     return outsideInner;
   }
 
+  if (el.type === "text") {
+    const b = getElementBounds(el);
+    return px >= b.x - tolerance && px <= b.x + b.w + tolerance &&
+      py >= b.y - tolerance && py <= b.y + b.h + tolerance;
+  }
+
   // "line" and "pencil" test distance against every polyline segment.
   if (el.points.length === 0) return false;
 
@@ -257,7 +263,7 @@ export function translateElement(
   dx: number,
   dy: number,
 ): ElementDto {
-  if (el.type === "rect" || el.type === "ellipse") {
+  if (el.type === "rect" || el.type === "ellipse" || el.type === "text") {
     return {
       ...el,
       x: el.x + dx,
@@ -306,6 +312,46 @@ export function resizeElement(
   const newY = Math.min(rawTop, rawBottom);
   const newW = Math.max(minBoxSize, Math.abs(rawRight - rawLeft));
   const newH = Math.max(minBoxSize, Math.abs(rawBottom - rawTop));
+
+  if (startEl.type === "text") {
+    // Keep text aspect ratio proportional so every handle cleanly scales font size.
+    const startW = Math.max(1, startBounds.w);
+    const startH = Math.max(1, startBounds.h);
+    const aspect = startW / startH;
+    const minH = Math.max(10, (startEl.text ?? "").split("\n").length * 8 * 1.25);
+
+    const scaleFromW = Math.abs(rawRight - rawLeft) / startW;
+    const scaleFromH = Math.abs(rawBottom - rawTop) / startH;
+    const scale =
+      (hasW || hasE) && (hasN || hasS)
+        ? Math.max(scaleFromW, scaleFromH)
+        : hasW || hasE
+          ? scaleFromW
+          : scaleFromH;
+
+    const scaledH = Math.max(minH, startH * scale);
+    const scaledW = scaledH * aspect;
+
+    // Anchor the edge opposite the dragged handle so the text stays pinned in place.
+    const anchoredX = hasW
+      ? right - scaledW
+      : hasE
+        ? left
+        : left + (startW - scaledW) / 2;
+    const anchoredY = hasN
+      ? bottom - scaledH
+      : hasS
+        ? top
+        : top + (startH - scaledH) / 2;
+
+    return {
+      ...startEl,
+      x: anchoredX,
+      y: anchoredY,
+      w: scaledW,
+      h: scaledH,
+    };
+  }
 
   if (startEl.type === "rect" || startEl.type === "ellipse") {
     return {
