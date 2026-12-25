@@ -226,7 +226,7 @@ function Home() {
                     <Copy className="ml-auto h-3.5 w-3.5 text-slate-400" />
                   </div>
                 </div>
-                <span className="absolute -bottom-3 -right-3 rotate-6 rounded-md bg-[#fff0a8] px-3 py-1.5 text-[10px] font-semibold shadow-sm">
+                <span className="absolute -bottom-3 -right-3 rotate-6 rounded-md text-secondary bg-[#fff0a8] px-3 py-1.5 text-[10px] font-semibold shadow-sm">
                   Keep it all together
                 </span>
               </div>
@@ -271,17 +271,17 @@ function Home() {
               <div className="grid gap-4 md:grid-cols-2">
                 <article className="flex min-h-52 flex-col justify-between overflow-hidden rounded-2xl bg-[#f9dcf2] p-5 sm:flex-row sm:items-center sm:p-7">
                   <div className="max-w-[230px]">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#fff4fc]">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg text-[#171717] bg-[#fff4fc]">
                       <Pencil className="h-4 w-4" />
                     </span>
-                    <h3 className="mt-3 text-lg font-semibold">
+                    <h3 className="mt-3 text-lg text-[#171717] font-semibold">
                       Draw it your way
                     </h3>
                     <p className="mt-1 text-xs leading-5 text-[#57504f]">
                       Sketch freely, add shapes and make the canvas yours.
                     </p>
                   </div>
-                  <div className="mt-5 flex -rotate-3 items-center gap-2 self-end rounded-xl border border-[#e6b8d9] bg-white p-3 shadow-sm sm:mt-0">
+                  <div className="mt-5 flex -rotate-3 items-center gap-2 self-end rounded-xl text-[#171717] border border-[#e6b8d9] bg-white p-3 shadow-sm sm:mt-0">
                     <span className="rounded-lg bg-[#dff7ef] p-2">
                       <MousePointer2 className="h-4 w-4" />
                     </span>
@@ -295,10 +295,10 @@ function Home() {
                 </article>
                 <article className="flex min-h-52 flex-col justify-between overflow-hidden rounded-2xl bg-[#fff0b9] p-5 sm:flex-row sm:items-center sm:p-7">
                   <div className="max-w-[230px]">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#fff9dd]">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#fff9dd] text-[#171717]">
                       <Share2 className="h-4 w-4" />
                     </span>
-                    <h3 className="mt-3 text-lg font-semibold">
+                    <h3 className="mt-3 text-lg font-semibold text-[#171717]">
                       Make it a shared thing
                     </h3>
                     <p className="mt-1 text-xs leading-5 text-[#57504f]">
@@ -317,7 +317,7 @@ function Home() {
                         J
                       </span>
                     </div>
-                    <p className="mt-2 text-[9px] font-semibold">
+                    <p className="mt-2 text-[9px] font-semibold text-secondary">
                       Your team is here
                     </p>
                     <div className="mt-2 h-1.5 w-full rounded-full bg-[#eee]" />

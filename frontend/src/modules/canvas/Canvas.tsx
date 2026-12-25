@@ -9,6 +9,7 @@ import {
 import rough from "roughjs";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import { TooltipProvider } from "../../components/ui/tooltip";
+import { Minimap } from "./Minimap";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { Toolbar } from "./Toolbar";
 import { ZoomControls } from "./ZoomControls";
@@ -94,6 +95,8 @@ export function Canvas({
   const [activeStyle, setActiveStyle] =
     useState<Omit<ElementStyle, "seed">>(DEFAULT_STYLE);
   const [cursor, setCursor] = useState("default");
+  const [showMinimap, setShowMinimap] = useState(false);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [localCanUndo, setLocalCanUndo] = useState(false);
   const [localCanRedo, setLocalCanRedo] = useState(false);
 
@@ -326,6 +329,9 @@ export function Canvas({
       const height = Math.max(1, Math.floor(rect.height));
 
       sizeRef.current = { width, height, dpr };
+      setCanvasSize((prev) =>
+        prev.width === width && prev.height === height ? prev : { width, height },
+      );
       const pixelWidth = Math.floor(width * dpr);
       const pixelHeight = Math.floor(height * dpr);
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -789,7 +795,24 @@ export function Canvas({
           onResetZoom={() =>
             setViewport((prev) => ({ ...prev, zoom: 1, x: 0, y: 0 }))
           }
+          showMinimap={showMinimap}
+          onToggleMinimap={() => setShowMinimap((prev) => !prev)}
         />
+
+        {showMinimap && (
+          <Minimap
+            elements={elements}
+            viewport={viewport}
+            canvasSize={canvasSize}
+            onPanTo={(worldX, worldY) => {
+              setViewport((prev) => ({
+                ...prev,
+                x: canvasSize.width / 2 - worldX * prev.zoom,
+                y: canvasSize.height / 2 - worldY * prev.zoom,
+              }));
+            }}
+          />
+        )}
       </div>
     </TooltipProvider>
   );

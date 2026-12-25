@@ -1,4 +1,5 @@
-import { Minus, Plus, Redo2, Undo2 } from "lucide-react";
+import { Map as MapIcon, Minus, Plus, Redo2, Undo2 } from "lucide-react";
+import { cn } from "cn";
 import { Button } from "../../components/ui/button";
 import {
   Tooltip,
@@ -16,10 +17,12 @@ interface ZoomControlsProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
+  showMinimap: boolean;
+  onToggleMinimap: () => void;
 }
 
 /**
- * Floating bottom-left pill containing Undo, Redo, Zoom Out, clickable Zoom %, and Zoom In.
+ * Floating bottom-left pill containing Undo, Redo, Zoom Out, clickable Zoom %, Zoom In, and Minimap toggle.
  */
 export function ZoomControls({
   zoom,
@@ -31,6 +34,8 @@ export function ZoomControls({
   onZoomIn,
   onZoomOut,
   onResetZoom,
+  showMinimap,
+  onToggleMinimap,
 }: ZoomControlsProps) {
   const zoomPercent = Math.round(zoom * 100);
 
@@ -142,6 +147,34 @@ export function ZoomControls({
           }
         />
         <TooltipContent side="top">Zoom in</TooltipContent>
+      </Tooltip>
+
+      <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-border" />
+
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={showMinimap ? "Hide minimap" : "Show minimap"}
+              aria-pressed={showMinimap}
+              onClick={onToggleMinimap}
+              className={cn(
+                "size-8 rounded-xl transition-colors duration-150 motion-reduce:transition-none",
+                showMinimap
+                  ? "bg-primary/12 text-foreground ring-1 ring-primary/25 hover:bg-primary/16 dark:bg-primary/18 dark:hover:bg-primary/22"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <MapIcon className="size-4" />
+            </Button>
+          }
+        />
+        <TooltipContent side="top">
+          {showMinimap ? "Hide minimap" : "Show minimap"}
+        </TooltipContent>
       </Tooltip>
     </div>
   );
