@@ -11,27 +11,24 @@ import type { RoughCanvas } from "roughjs/bin/canvas";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { Minimap } from "./Minimap";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { TextEditorOverlay } from "./TextEditorOverlay";
 import { Toolbar } from "./Toolbar";
 import { ZoomControls } from "./ZoomControls";
-import {
-  clampZoom,
-  useCanvasInteraction,
-} from "./hooks/useCanvasInteraction";
+import { findTopElementAt } from "./geometry";
+import { clampZoom, useCanvasInteraction } from "./hooks/useCanvasInteraction";
+import { useLocalHistory } from "./hooks/useLocalHistory";
 import {
   DEFAULT_STICKY_FILL,
   DEFAULT_STROKE_TOKEN,
   STICKY_DEFAULT_SIZE,
-  STICKY_PADDING,
   TEXT_LINE_HEIGHT,
   createColorResolver,
-  getTextFontFamily,
+  getFillMode,
   getTextFontSize,
   readThemeCanvasColors,
   renderCanvasScene,
   resolveFillForMode,
-  getFillMode,
 } from "./render/drawElement";
-import { findTopElementAt } from "./geometry";
 import type {
   CanvasProps,
   ElementDto,
@@ -51,9 +48,58 @@ const DEFAULT_STYLE: Omit<ElementStyle, "seed"> = {
   sketchy: false,
 };
 
-interface LocalHistoryEntry {
-  undoTo: ElementDto | null;
-  redoTo: ElementDto;
+/** Estimates the bounding box of a plain text element from its lines and font size. */
+function measureTextBounds(text: string, strokeWidth: number): { w: number; h: number } {
+  const fontSize = Math.max(16, strokeWidth * 4);
+  const lines = text.split("\n");
+  return {
+    w: Math.max(...lines.map((line) => line.length), 1) * fontSize * 0.62,
+    h: lines.length * fontSize * TEXT_LINE_HEIGHT,
+  };
+}
+
+/** Merges controlled elements with optimistic pending commits and any active draft. */
+function buildSceneElements(
+  elements: readonly ElementDto[],
+  pending: Map<string, ElementDto>,
+  draft: ElementDto | null,
+): ElementDto[] {
+  const seen = new Set<string>();
+  const scene: ElementDto[] = [];
+
+  for (const el of elements) {
+    seen.add(el.id);
+    const overlay = pending.get(el.id);
+    if (draft && draft.id === el.id) {
+      scene.push(draft);
+    } else if (overlay && overlay.version >= el.version) {
+      scene.push(overlay);
+    } else {
+      scene.push(el);
+    }
+  }
+
+  for (const [id, overlay] of pending) {
+    if (!seen.has(id) && (!draft || draft.id !== id)) {
+      scene.push(overlay);
+    }
+  }
+
+  if (draft && !seen.has(draft.id)) {
+    const idx = scene.findIndex((el) => el.id === draft.id);
+    if (idx >= 0) scene[idx] = draft;
+    else scene.push(draft);
+  }
+
+  return scene;
+}
+
+/** Returns the default CSS cursor name for a given active tool. */
+function getToolCursor(tool: ToolType, readOnly: boolean): string {
+  if (readOnly) return "default";
+  if (tool === "eraser") return 'url("/cursors/eraser.png") 4 20, crosshair';
+  if (tool === "text") return "text";
+  return tool === "select" ? "default" : "crosshair";
 }
 
 /**
@@ -71,10 +117,10 @@ export function Canvas({
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const textInputRef = useRef<HTMLTextAreaElement>(null);
   const draftRef = useRef<ElementDto | null>(null);
   const pendingCommitsRef = useRef<Map<string, ElementDto>>(new Map());
   const eraserHoverIdRef = useRef<string | null>(null);
+  const textEditorOriginRef = useRef<ElementDto | null>(null);
   const roughRef = useRef<RoughCanvas | null>(null);
   const colorResolverRef = useRef(createColorResolver(null));
   const themeColorsRef = useRef(readThemeCanvasColors(colorResolverRef.current));
@@ -82,143 +128,56 @@ export function Canvas({
   const paintFrameRef = useRef<() => void>(() => undefined);
   const needsRedrawRef = useRef(true);
   const sizeRef = useRef({ width: 0, height: 0, dpr: 1 });
-  const localHistoryRef = useRef<{
-    undo: LocalHistoryEntry[];
-    redo: LocalHistoryEntry[];
-  }>({ undo: [], redo: [] });
 
   const [tool, setTool] = useState<ToolType>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [textEditor, setTextEditor] = useState<ElementDto | null>(null);
-  const textEditorOriginRef = useRef<ElementDto | null>(null);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [activeStyle, setActiveStyle] =
     useState<Omit<ElementStyle, "seed">>(DEFAULT_STYLE);
   const [cursor, setCursor] = useState("default");
   const [showMinimap, setShowMinimap] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-  const [localCanUndo, setLocalCanUndo] = useState(false);
-  const [localCanRedo, setLocalCanRedo] = useState(false);
-
-  const usesExternalHistory = typeof onUndo === "function";
 
   const requestRedraw = useCallback(() => {
     needsRedrawRef.current = true;
   }, []);
-  // The canvas uses an inline cursor for hover feedback, which overrides the
-  // toolbar's CSS cursor class. Update it on tool switches as well as pointer
-  // movement so the cursor changes immediately when a tool is selected.
-  useEffect(() => {
-    if (readOnly) {
-      setCursor("default");
-    } else if (tool === "eraser") {
-      setCursor('url("/cursors/eraser.png") 4 20, crosshair');
-    } else if (tool === "text") {
-      setCursor("text");
-    } else {
-      setCursor(tool === "select" ? "default" : "crosshair");
-    }
-    eraserHoverIdRef.current = null;
-    requestRedraw();
-  }, [readOnly, requestRedraw, tool]);
-
-
-  const syncLocalHistoryFlags = useCallback(() => {
-    if (usesExternalHistory) return;
-    setLocalCanUndo(localHistoryRef.current.undo.length > 0);
-    setLocalCanRedo(localHistoryRef.current.redo.length > 0);
-  }, [usesExternalHistory]);
-
-  const recordLocalHistory = useCallback(
-    (before: ElementDto | null, after: ElementDto) => {
-      if (usesExternalHistory) return;
-      localHistoryRef.current.undo.push({ undoTo: before, redoTo: after });
-      if (localHistoryRef.current.undo.length > 100) {
-        localHistoryRef.current.undo.shift();
-      }
-      localHistoryRef.current.redo = [];
-      syncLocalHistoryFlags();
-    },
-    [syncLocalHistoryFlags, usesExternalHistory],
-  );
 
   const findWorkingElement = useCallback(
     (id: string): ElementDto | null => {
       const pending = pendingCommitsRef.current.get(id);
       const base = elements.find((el) => el.id === id) ?? null;
-      if (pending && (!base || pending.version >= base.version)) {
-        return pending;
-      }
+      if (pending && (!base || pending.version >= base.version)) return pending;
       return base;
     },
     [elements],
   );
 
-  const handleInternalUndo = useCallback(() => {
-    const entry = localHistoryRef.current.undo.pop();
-    if (!entry) return;
-
-    const current = findWorkingElement(entry.redoTo.id);
-    const nextVersion = (current?.version ?? entry.redoTo.version) + 1;
-    const restored: ElementDto =
-      entry.undoTo === null
-        ? {
-          ...(current ?? entry.redoTo),
-          deleted: true,
-          version: nextVersion,
-          updatedAt: Date.now(),
-        }
-        : {
-          ...entry.undoTo,
-          version: nextVersion,
-          updatedAt: Date.now(),
-        };
-
-    pendingCommitsRef.current.set(restored.id, restored);
-    localHistoryRef.current.redo.push(entry);
-    syncLocalHistoryFlags();
-    if (selectedId === restored.id && restored.deleted) {
-      setSelectedId(null);
-    }
-    onElementCommit(restored, true);
-    requestRedraw();
-  }, [
+  const {
+    recordLocalHistory,
+    handleUndo,
+    handleRedo,
+    undoAvailable,
+    redoAvailable,
+  } = useLocalHistory({
     findWorkingElement,
+    pendingCommitsRef,
+    selectedId,
+    setSelectedId,
     onElementCommit,
     requestRedraw,
-    selectedId,
-    syncLocalHistoryFlags,
-  ]);
+    externalUndo: onUndo,
+    externalRedo: onRedo,
+    externalCanUndo: canUndo,
+    externalCanRedo: canRedo,
+  });
 
-  const handleInternalRedo = useCallback(() => {
-    const entry = localHistoryRef.current.redo.pop();
-    if (!entry) return;
-
-    const current = findWorkingElement(entry.redoTo.id);
-    const nextVersion = (current?.version ?? entry.redoTo.version) + 1;
-    const reapplied: ElementDto = {
-      ...entry.redoTo,
-      version: nextVersion,
-      updatedAt: Date.now(),
-    };
-
-    pendingCommitsRef.current.set(reapplied.id, reapplied);
-    localHistoryRef.current.undo.push(entry);
-    syncLocalHistoryFlags();
-    onElementCommit(reapplied, true);
+  // Update inline cursor immediately whenever tool or readOnly state changes.
+  useEffect(() => {
+    setCursor(getToolCursor(tool, readOnly));
+    eraserHoverIdRef.current = null;
     requestRedraw();
-  }, [findWorkingElement, onElementCommit, requestRedraw, syncLocalHistoryFlags]);
-
-  const handleUndo = usesExternalHistory ? onUndo! : handleInternalUndo;
-  const handleRedo = usesExternalHistory
-    ? (onRedo ?? (() => undefined))
-    : handleInternalRedo;
-  const undoAvailable = usesExternalHistory
-    ? Boolean(canUndo)
-    : localCanUndo;
-  const redoAvailable = usesExternalHistory
-    ? Boolean(canRedo)
-    : localCanRedo;
+  }, [readOnly, requestRedraw, tool]);
 
   // Drop pending overlays once the controlled props catch up to the same version.
   useEffect(() => {
@@ -257,36 +216,11 @@ export function Canvas({
       roughRef.current = rough.canvas(canvas);
     }
 
-    const pending = pendingCommitsRef.current;
-    const draft = draftRef.current;
-    const seen = new Set<string>();
-    const scene: ElementDto[] = [];
-
-    for (const el of elements) {
-      seen.add(el.id);
-      const overlay = pending.get(el.id);
-      if (draft && draft.id === el.id) {
-        scene.push(draft);
-      } else if (overlay && overlay.version >= el.version) {
-        scene.push(overlay);
-      } else {
-        scene.push(el);
-      }
-    }
-
-    for (const [id, overlay] of pending) {
-      if (!seen.has(id) && (!draft || draft.id !== id)) {
-        scene.push(overlay);
-      }
-    }
-
-    if (draft && !seen.has(draft.id) && !pending.has(draft.id)) {
-      scene.push(draft);
-    } else if (draft && pending.has(draft.id) && !seen.has(draft.id)) {
-      // Prefer live draft over a stale pending snapshot while drawing.
-      const idx = scene.findIndex((el) => el.id === draft.id);
-      if (idx >= 0) scene[idx] = draft;
-    }
+    const scene = buildSceneElements(
+      elements,
+      pendingCommitsRef.current,
+      draftRef.current,
+    );
 
     renderCanvasScene({
       ctx,
@@ -296,7 +230,7 @@ export function Canvas({
       dpr,
       viewport,
       elements:
-        textEditor && textEditor.type === "text"
+        textEditor?.type === "text"
           ? scene.filter((el) => el.id !== textEditor.id)
           : scene,
       selectedId,
@@ -307,13 +241,12 @@ export function Canvas({
     });
   }, [elements, selectedId, textEditor, viewport]);
 
-  // Keep the animation loop stable while always painting the latest scene.
   useEffect(() => {
     paintFrameRef.current = paintFrame;
     requestRedraw();
   }, [paintFrame, requestRedraw]);
 
-  // Retina-aware canvas sizing + continuous dirty-flag RAF loop.
+  // Retina-aware canvas sizing and dirty-flag requestAnimationFrame loop.
   useLayoutEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -332,6 +265,7 @@ export function Canvas({
       setCanvasSize((prev) =>
         prev.width === width && prev.height === height ? prev : { width, height },
       );
+
       const pixelWidth = Math.floor(width * dpr);
       const pixelHeight = Math.floor(height * dpr);
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -345,7 +279,6 @@ export function Canvas({
     };
 
     resize();
-
     const ro = new ResizeObserver(resize);
     ro.observe(container);
 
@@ -366,18 +299,12 @@ export function Canvas({
     };
   }, []);
 
-  // Invalidate resolved colors immediately when light/dark theme tokens change.
+  // Refresh resolved canvas colors when theme or webfonts change.
   useEffect(() => {
     const root = document.documentElement;
     const refreshTheme = () => {
       colorResolverRef.current.invalidate();
       themeColorsRef.current = readThemeCanvasColors(colorResolverRef.current);
-      // Keep default ink token in sync when the user hasn't overridden stroke.
-      setActiveStyle((prev) =>
-        prev.stroke === DEFAULT_STROKE_TOKEN
-          ? { ...prev, stroke: DEFAULT_STROKE_TOKEN }
-          : prev,
-      );
       requestRedraw();
     };
 
@@ -398,6 +325,56 @@ export function Canvas({
       media.removeEventListener("change", refreshTheme);
     };
   }, [requestRedraw]);
+
+  const finishTextEditor = useCallback(
+    (commit: boolean) => {
+      if (!textEditor) return;
+      const edited =
+        draftRef.current?.id === textEditor.id ? draftRef.current : textEditor;
+      const origin = textEditorOriginRef.current;
+      textEditorOriginRef.current = null;
+      draftRef.current = null;
+      setTextEditor(null);
+
+      if (commit && (edited.type === "sticky" || edited.text?.trim())) {
+        const finalElement: ElementDto = {
+          ...edited,
+          version: origin ? origin.version + 1 : 1,
+          updatedAt: Date.now(),
+        };
+        pendingCommitsRef.current.set(finalElement.id, finalElement);
+        recordLocalHistory(origin, finalElement);
+        onElementCommit(finalElement, true);
+        setSelectedId(finalElement.id);
+      }
+      setTool("select");
+      requestRedraw();
+    },
+    [onElementCommit, recordLocalHistory, requestRedraw, textEditor],
+  );
+
+  const handleTextStart = useCallback(
+    (element: ElementDto) => {
+      if (textEditor) {
+        const previous =
+          draftRef.current?.id === textEditor.id ? draftRef.current : textEditor;
+        if (previous.type === "sticky" || previous.text?.trim()) {
+          const committed: ElementDto = {
+            ...previous,
+            version: (textEditorOriginRef.current?.version ?? previous.version) + 1,
+            updatedAt: Date.now(),
+          };
+          pendingCommitsRef.current.set(committed.id, committed);
+          recordLocalHistory(textEditorOriginRef.current, committed);
+          onElementCommit(committed, true);
+        }
+      }
+      textEditorOriginRef.current = null;
+      draftRef.current = element;
+      setTextEditor(element);
+    },
+    [onElementCommit, recordLocalHistory, textEditor],
+  );
 
   const handleAddStickyNote = useCallback(() => {
     if (readOnly) return;
@@ -454,27 +431,7 @@ export function Canvas({
     onAddStickyNote: handleAddStickyNote,
     isEditingText: Boolean(textEditor),
     onTextFinish: () => finishTextEditor(true),
-    onTextStart: (element) => {
-      // Commit any existing non-empty text editor before opening a new one.
-      if (textEditor) {
-        const previous = draftRef.current?.id === textEditor.id
-          ? draftRef.current
-          : textEditor;
-        if (previous.type === "sticky" || previous.text?.trim()) {
-          const committed: ElementDto = {
-            ...previous,
-            version: (textEditorOriginRef.current?.version ?? previous.version) + 1,
-            updatedAt: Date.now(),
-          };
-          pendingCommitsRef.current.set(committed.id, committed);
-          recordLocalHistory(textEditorOriginRef.current, committed);
-          onElementCommit(committed, true);
-        }
-      }
-      textEditorOriginRef.current = null;
-      draftRef.current = element;
-      setTextEditor(element);
-    },
+    onTextStart: handleTextStart,
     onUndo: handleUndo,
     onRedo: handleRedo,
     recordLocalHistory,
@@ -486,55 +443,23 @@ export function Canvas({
     onCursorChange: setCursor,
   });
 
-  const updateTextEditor = (text: string) => {
-    if (!textEditor) return;
-    if (textEditor.type === "sticky") {
-      const updated: ElementDto = {
-        ...textEditor,
-        text,
-      };
+  const updateTextEditor = useCallback(
+    (text: string) => {
+      if (!textEditor) return;
+      const updated: ElementDto =
+        textEditor.type === "sticky"
+          ? { ...textEditor, text }
+          : {
+              ...textEditor,
+              text,
+              ...measureTextBounds(text, textEditor.style.strokeWidth),
+            };
       draftRef.current = updated;
       setTextEditor(updated);
       requestRedraw();
-      return;
-    }
-    const fontSize = Math.max(16, textEditor.style.strokeWidth * 4);
-    const lines = text.split("\n");
-    const updated: ElementDto = {
-      ...textEditor,
-      text,
-      w: Math.max(...lines.map((line) => line.length), 1) * fontSize * 0.62,
-      h: lines.length * fontSize * TEXT_LINE_HEIGHT,
-    };
-    draftRef.current = updated;
-    setTextEditor(updated);
-    requestRedraw();
-  };
-
-  const finishTextEditor = (commit: boolean) => {
-    if (!textEditor) return;
-    const edited = draftRef.current?.id === textEditor.id
-      ? draftRef.current
-      : textEditor;
-    const origin = textEditorOriginRef.current;
-    textEditorOriginRef.current = null;
-    draftRef.current = null;
-    setTextEditor(null);
-
-    if (commit && (edited.type === "sticky" || edited.text?.trim())) {
-      const finalElement: ElementDto = {
-        ...edited,
-        version: origin ? origin.version + 1 : 1,
-        updatedAt: Date.now(),
-      };
-      pendingCommitsRef.current.set(finalElement.id, finalElement);
-      recordLocalHistory(origin, finalElement);
-      onElementCommit(finalElement, true);
-      setSelectedId(finalElement.id);
-    }
-    setTool("select");
-    requestRedraw();
-  };
+    },
+    [requestRedraw, textEditor],
+  );
 
   const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (readOnly) return;
@@ -553,14 +478,10 @@ export function Canvas({
     }
   };
 
-  useLayoutEffect(() => {
-    if (textEditor) textInputRef.current?.focus();
-  }, [textEditor?.id]);
-
-  const selectedElement = useMemo(() => {
-    if (!selectedId) return null;
-    return findWorkingElement(selectedId);
-  }, [findWorkingElement, selectedId]);
+  const selectedElement = useMemo(
+    () => (selectedId ? findWorkingElement(selectedId) : null),
+    [findWorkingElement, selectedId],
+  );
 
   const panelVisible =
     !readOnly &&
@@ -570,12 +491,12 @@ export function Canvas({
 
   const panelStyle = selectedElement?.style
     ? {
-      stroke: selectedElement.style.stroke,
-      strokeWidth: selectedElement.style.strokeWidth,
-      fill: selectedElement.style.fill,
-      opacity: selectedElement.style.opacity,
-      sketchy: selectedElement.style.sketchy,
-    }
+        stroke: selectedElement.style.stroke,
+        strokeWidth: selectedElement.style.strokeWidth,
+        fill: selectedElement.style.fill,
+        opacity: selectedElement.style.opacity,
+        sketchy: selectedElement.style.sketchy,
+      }
     : activeStyle;
 
   const isStickyTarget =
@@ -605,7 +526,6 @@ export function Canvas({
     (patch: Partial<ElementStyle>, done: boolean) => {
       setActiveStyle((prev) => {
         const next = { ...prev, ...patch };
-        // Keep soft fills tied to the active stroke token when stroke changes.
         if (patch.stroke !== undefined && next.fill) {
           next.fill = resolveFillForMode(getFillMode(next.fill), next.stroke);
         }
@@ -620,8 +540,8 @@ export function Canvas({
       const current = findWorkingElement(selectedId);
       if (!current || current.deleted) return;
 
-      let nextFill = patch.fill !== undefined ? patch.fill : current.style.fill;
       const nextStroke = patch.stroke ?? current.style.stroke;
+      let nextFill = patch.fill !== undefined ? patch.fill : current.style.fill;
       if (current.type !== "sticky" && patch.stroke !== undefined && nextFill) {
         nextFill = resolveFillForMode(getFillMode(nextFill), nextStroke);
       }
@@ -638,12 +558,10 @@ export function Canvas({
         updatedAt: Date.now(),
       };
 
-      // Update text box bounds immediately when a SM / MD / XL size preset is chosen.
       if (current.type === "text" && patch.strokeWidth !== undefined) {
-        const fontSize = Math.max(16, patch.strokeWidth * 4);
-        const lines = (current.text ?? "").split("\n");
-        updated.w = Math.max(...lines.map((line) => line.length), 1) * fontSize * 0.62;
-        updated.h = lines.length * fontSize * TEXT_LINE_HEIGHT;
+        const bounds = measureTextBounds(current.text ?? "", patch.strokeWidth);
+        updated.w = bounds.w;
+        updated.h = bounds.h;
       }
 
       if (done) {
@@ -654,9 +572,7 @@ export function Canvas({
       }
 
       onElementCommit(updated, done);
-      if (done) {
-        draftRef.current = null;
-      }
+      if (done) draftRef.current = null;
       requestRedraw();
     },
     [
@@ -672,33 +588,26 @@ export function Canvas({
     applyStylePatch({ sketchy: !activeStyle.sketchy }, true);
   }, [activeStyle.sketchy, applyStylePatch]);
 
-  const zoomAroundCenter = useCallback(
-    (nextZoom: number) => {
-      const { width, height } = sizeRef.current;
-      const cx = width / 2;
-      const cy = height / 2;
-      setViewport((prev) => {
-        const zoom = clampZoom(nextZoom);
-        const ratio = zoom / prev.zoom;
-        return {
-          x: cx - (cx - prev.x) * ratio,
-          y: cy - (cy - prev.y) * ratio,
-          zoom,
-        };
-      });
-    },
-    [],
-  );
+  const zoomAroundCenter = useCallback((nextZoom: number) => {
+    const { width, height } = sizeRef.current;
+    const cx = width / 2;
+    const cy = height / 2;
+    setViewport((prev) => {
+      const zoom = clampZoom(nextZoom);
+      const ratio = zoom / prev.zoom;
+      return {
+        x: cx - (cx - prev.x) * ratio,
+        y: cy - (cy - prev.y) * ratio,
+        zoom,
+      };
+    });
+  }, []);
 
   return (
     <TooltipProvider delay={250}>
       <div
         ref={containerRef}
         className="relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none"
-      // className={cn(
-      //   "relative h-full w-full min-h-0 overflow-hidden bg-background text-foreground touch-none",
-      //   readOnly ? "cursor-default" : TOOL_CURSOR_CLASS[tool],
-      // )}
       >
         <canvas
           ref={canvasRef}
@@ -715,54 +624,11 @@ export function Canvas({
         />
 
         {textEditor && (
-          <textarea
-            ref={textInputRef}
-            aria-label="Text element"
-            onPointerDown={(event) => event.stopPropagation()}
-            value={textEditor.text ?? ""}
-            onChange={(event) => updateTextEditor(event.target.value)}
-            onBlur={() => finishTextEditor(true)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                finishTextEditor(false);
-              }
-            }}
-            className={
-              textEditor.type === "sticky"
-                ? "absolute z-10 resize-none overflow-hidden border-0 bg-transparent p-0 outline-none"
-                : "absolute z-10 resize-none overflow-hidden border border-primary/50 bg-transparent p-0 outline-none"
-            }
-            style={{
-              left:
-                viewport.x +
-                (textEditor.x + (textEditor.type === "sticky" ? STICKY_PADDING : 0)) *
-                  viewport.zoom,
-              top:
-                viewport.y +
-                (textEditor.y + (textEditor.type === "sticky" ? STICKY_PADDING : 0)) *
-                  viewport.zoom,
-              width:
-                textEditor.type === "sticky"
-                  ? Math.max(24, (textEditor.w - STICKY_PADDING * 2) * viewport.zoom)
-                  : Math.max(80, textEditor.w * viewport.zoom + 4),
-              height:
-                textEditor.type === "sticky"
-                  ? Math.max(24, (textEditor.h - STICKY_PADDING * 2) * viewport.zoom)
-                  : Math.max(32, textEditor.h * viewport.zoom + 4),
-              color: textEditor.style.stroke,
-              caretColor: textEditor.style.stroke,
-              fontSize: `${
-                (textEditor.type === "sticky"
-                  ? Math.max(16, textEditor.style.strokeWidth * 4)
-                  : getTextFontSize(textEditor)) * viewport.zoom
-              }px`,
-              lineHeight: TEXT_LINE_HEIGHT,
-              fontFamily: getTextFontFamily(textEditor.style.sketchy),
-              whiteSpace: textEditor.type === "sticky" ? "pre-wrap" : "pre",
-              overflowWrap: textEditor.type === "sticky" ? "break-word" : "normal",
-            }}
+          <TextEditorOverlay
+            element={textEditor}
+            viewport={viewport}
+            onChange={updateTextEditor}
+            onFinish={finishTextEditor}
           />
         )}
 
